@@ -11,7 +11,7 @@ export const ALL_ROLES = [
 
 export type Role = (typeof ALL_ROLES)[number];
 
-export const ASSIGNABLE_ROLES: readonly Exclude<Role, 'super_admin'>[] = [
+export const ASSIGNABLE_ROLES = [
   'ketua',
   'wakil_ketua',
   'sekretaris',
@@ -19,7 +19,7 @@ export const ASSIGNABLE_ROLES: readonly Exclude<Role, 'super_admin'>[] = [
   'koordinator',
   'operator',
   'pengawas',
-];
+] as const;
 
 export const ROLE_LABELS: Record<Role, string> = {
   super_admin: 'Super Admin',

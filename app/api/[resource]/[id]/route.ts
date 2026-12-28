@@ -3,7 +3,7 @@ import { db, type SqlArgs } from '@/lib/db';
 import { checkSameOrigin, logAudit, requireApiUser } from '@/lib/auth';
 import { getModule } from '@/lib/modules';
 import { canApproveTransactions, hasModuleAction } from '@/lib/permissions';
-import { firstZodError, resourceSchemas, transactionDecisionSchema } from '@/lib/validation';
+import { firstZodError, parseResourceUpdate, transactionDecisionSchema } from '@/lib/validation';
 
 export async function PATCH(
   request: NextRequest,
@@ -99,12 +99,12 @@ export async function PATCH(
         );
       }
 
-      const parsedTx = resourceSchemas.transactions.partial().safeParse(bodyObj);
-      if (!parsedTx.success) {
-        return NextResponse.json({ error: firstZodError(parsedTx.error) }, { status: 400 });
+      const parsedTx = parseResourceUpdate('transactions', bodyObj);
+      if (!parsedTx.ok) {
+        return NextResponse.json({ error: parsedTx.error }, { status: 400 });
       }
-      const dataObj = parsedTx.data as Record<string, string | number | null | undefined>;
-      const cols = Object.keys(dataObj).filter((k) => dataObj[k] !== undefined);
+      const dataObj = parsedTx.data;
+      const cols = Object.keys(dataObj);
       if (cols.length === 0) {
         return NextResponse.json({ error: 'Tidak ada perubahan.' }, { status: 400 });
       }
@@ -135,12 +135,12 @@ export async function PATCH(
       return NextResponse.json({ ok: true });
     }
 
-    const parsed = resourceSchemas[mod.key].partial().safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: firstZodError(parsed.error) }, { status: 400 });
+    const parsed = parseResourceUpdate(mod.key, body as Record<string, unknown>);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
-    const dataObj = parsed.data as Record<string, string | number | null | undefined>;
-    const cols = Object.keys(dataObj).filter((k) => dataObj[k] !== undefined);
+    const dataObj = parsed.data;
+    const cols = Object.keys(dataObj);
     if (cols.length === 0) {
       return NextResponse.json({ error: 'Tidak ada perubahan.' }, { status: 400 });
     }

@@ -38,7 +38,7 @@ export default function RoundedSelect({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const enableSearch = searchable ?? options.length >= 10;
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { setMounted(true); }, []);
 
   const selected = useMemo(() => options.find((o) => o.value === value), [options, value]);
   const filtered = useMemo(() => {

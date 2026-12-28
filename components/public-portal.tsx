@@ -157,6 +157,7 @@ export default function PublicPortal({ loggedUser }: { loggedUser: SessionUser |
   const { notify } = useToast();
   const [data, setData] = useState<PublicPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [umkmCat, setUmkmCat] = useState('SEMUA');
   const [selectedAd, setSelectedAd] = useState<PublicAd | null>(null);
 
@@ -199,12 +200,17 @@ export default function PublicPortal({ loggedUser }: { loggedUser: SessionUser |
   const [checkingTicket, setCheckingTicket] = useState(false);
 
   async function loadPublic() {
+    setLoadError('');
     try {
       const r = await fetch('/api/public', { cache: 'no-store' });
       const d = await r.json();
-      if (r.ok) setData(d as PublicPayload);
+      if (r.ok) {
+        setData(d as PublicPayload);
+      } else {
+        setLoadError(String(d.error || 'Gagal memuat data dari server/Turso.'));
+      }
     } catch {
-      notify('Gagal memuat data portal masjid.', 'error');
+      setLoadError('Tidak dapat terhubung ke server API.');
     } finally {
       setLoading(false);
     }
@@ -389,6 +395,14 @@ export default function PublicPortal({ loggedUser }: { loggedUser: SessionUser |
       </header>
 
       <main className="pub-container">
+        {loadError && (
+          <div className="alert error">
+            <strong>Koneksi Database / Pengaturan Belum Lengkap:</strong> {loadError}
+            <div style={{ fontSize: 12, marginTop: 4 }}>
+              Pastikan <code>TURSO_DATABASE_URL</code>, <code>TURSO_AUTH_TOKEN</code>, dan <code>AUTH_SECRET</code> sudah diisi di Vercel → Settings → Environment Variables, lalu klik <strong>Redeploy</strong>.
+            </div>
+          </div>
+        )}
         {/* ==================== SECTION 1 (PALING ATAS): IKLAN PROGRAM MASJID (POSTER DIBAGI 3) ==================== */}
         <section id="program">
           <div className="pub-sec-head">

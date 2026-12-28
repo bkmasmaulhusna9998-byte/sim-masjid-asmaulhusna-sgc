@@ -39,7 +39,7 @@ export default async function DashboardPage() {
            ORDER BY t.transaction_date DESC, t.id DESC
            LIMIT 8`
         )
-      : Promise.resolve({ rows: [] }),
+      : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
     canSeeFinance
       ? db.execute(
           `SELECT substr(transaction_date, 1, 7) AS ym,
@@ -51,7 +51,7 @@ export default async function DashboardPage() {
            ORDER BY ym DESC
            LIMIT 6`
         )
-      : Promise.resolve({ rows: [] }),
+      : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
     db.execute('SELECT COUNT(*) AS total FROM programs'),
     db.execute('SELECT COUNT(*) AS total FROM assets'),
     db.execute("SELECT COUNT(*) AS total FROM activities WHERE activity_date >= date('now')"),

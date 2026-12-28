@@ -143,6 +143,6 @@ export async function GET() {
     });
   } catch (err) {
     console.error('Public API GET error:', err);
-    return NextResponse.json({ error: 'Gagal memuat data portal masjid.' }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Gagal memuat data portal masjid.' }, { status: 500 });
   }
 }

@@ -3,7 +3,7 @@ import { db, type SqlArgs } from '@/lib/db';
 import { checkSameOrigin, logAudit, requireApiUser } from '@/lib/auth';
 import { getModule } from '@/lib/modules';
 import { hasModuleAction } from '@/lib/permissions';
-import { firstZodError, resourceSchemas } from '@/lib/validation';
+import { parseResourceCreate } from '@/lib/validation';
 
 export async function GET(
   request: NextRequest,
@@ -84,12 +84,12 @@ export async function POST(
     }
 
     const rawBody = await request.json().catch(() => null);
-    const parsed = resourceSchemas[mod.key].safeParse(rawBody);
-    if (!parsed.success) {
-      return NextResponse.json({ error: firstZodError(parsed.error) }, { status: 400 });
+    const parsed = parseResourceCreate(mod.key, rawBody);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    const dataObj = parsed.data as Record<string, string | number | null>;
+    const dataObj = parsed.data;
 
     if (mod.key === 'transactions') {
       const accId = Number(dataObj.account_id ?? 1);

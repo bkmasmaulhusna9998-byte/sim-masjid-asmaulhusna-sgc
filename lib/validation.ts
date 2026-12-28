@@ -46,142 +46,212 @@ const optSafeUrl = z
 
 const moneyOpt = z.preprocess(
   (v) => (v === '' || v === null || v === undefined ? 0 : Number(v)),
-  z.number().finite('Nominal harus berupa angka').min(0, 'Nominal tidak boleh negatif')
+  z.number({ error: 'Nominal harus berupa angka.' }).min(0, 'Nominal tidak boleh negatif.')
 );
 
 const moneyPos = z.preprocess(
-  (v) => Number(v),
-  z.number().finite('Nominal harus berupa angka').positive('Nominal harus lebih dari 0')
+  (v) => (v === '' || v === null || v === undefined ? Number.NaN : Number(v)),
+  z.number({ error: 'Nominal harus berupa angka.' }).positive('Nominal harus lebih dari 0.')
 );
 
 const intOpt = (fallback = 1) =>
   z.preprocess(
     (v) => (v === '' || v === null || v === undefined ? fallback : Number(v)),
-    z.number().int('Harus bilangan bulat').min(0, 'Tidak boleh negatif')
+    z.number({ error: 'Harus berupa angka.' }).int('Harus bilangan bulat.').min(0, 'Tidak boleh negatif.')
   );
 
-export const resourceSchemas: Record<ManagedResource, z.ZodObject<Record<string, z.ZodTypeAny>>> = {
-  financial_accounts: z.object({
-    name: reqStr('Nama akun kas', 2, 120),
-    account_type: z.enum(['cash', 'bank', 'ewallet', 'qris']).default('cash'),
-    bank_name: optStr(120),
-    account_number: optStr(80),
-    account_holder: optStr(120),
-    opening_balance: moneyOpt.default(0),
-    is_active: z
-      .preprocess((v) => (v === '0' || v === 0 || v === false ? 0 : 1), z.union([z.literal(0), z.literal(1)]))
-      .default(1),
-  }),
-  transactions: z.object({
-    transaction_date: reqDate('Tanggal transaksi'),
-    account_id: z.preprocess(
-      (v) => (v === '' || v === null || v === undefined ? 1 : Number(v)),
-      z.number().int().positive('Pilih akun kas yang valid')
-    ),
-    type: z.enum(['income', 'expense']),
-    category: reqStr('Kategori', 2, 100),
-    description: reqStr('Keterangan', 2, 1000),
-    amount: moneyPos,
-    payment_method: optStr(80),
-    reference_no: optStr(100),
-  }),
-  committee_members: z.object({
-    full_name: reqStr('Nama lengkap', 2, 150),
-    position: reqStr('Jabatan', 2, 120),
-    phone: optStr(40),
-    email: optEmail,
-    start_date: optDate,
-    end_date: optDate,
-    status: z.enum(['active', 'inactive']).default('active'),
-  }),
-  programs: z.object({
-    name: reqStr('Nama program', 2, 180),
-    bidang: optStr(100),
-    description: optStr(1500),
-    budget_plan: moneyOpt.default(0),
-    start_date: optDate,
-    end_date: optDate,
-    status: z.enum(['planned', 'ongoing', 'completed', 'cancelled']).default('planned'),
-  }),
-  activities: z.object({
-    title: reqStr('Nama kegiatan', 2, 180),
-    activity_date: reqDate('Tanggal kegiatan'),
-    location: optStr(150),
-    coordinator: optStr(120),
-    description: optStr(1500),
-    status: z.enum(['planned', 'ongoing', 'completed', 'cancelled']).default('planned'),
-  }),
-  members: z.object({
-    full_name: reqStr('Nama jamaah', 2, 150),
-    phone: optStr(40),
-    email: optEmail,
-    address: optStr(500),
-    joined_at: optDate,
-    status: z.enum(['active', 'inactive']).default('active'),
-  }),
-  donors: z.object({
-    full_name: reqStr('Nama donatur', 2, 150),
-    phone: optStr(40),
-    email: optEmail,
-    notes: optStr(1000),
-  }),
-  social_assistance: z.object({
-    recipient_name: reqStr('Nama penerima', 2, 150),
-    assistance_type: reqStr('Jenis bantuan', 2, 120),
-    amount: moneyOpt.default(0),
-    assistance_date: optDate,
-    notes: optStr(1000),
-    status: z.enum(['planned', 'ongoing', 'completed', 'cancelled']).default('planned'),
-  }),
-  assets: z.object({
-    asset_name: reqStr('Nama aset', 2, 150),
-    asset_code: z
-      .string()
-      .trim()
-      .max(60)
-      .optional()
-      .nullable()
-      .transform((v) => (v && v.length > 0 ? v : null)),
-    category: optStr(100),
-    quantity: intOpt(1),
-    condition: optStr(60),
-    location: optStr(120),
-    purchase_date: optDate,
-    notes: optStr(1000),
-  }),
-  incoming_letters: z.object({
-    letter_number: optStr(100),
-    sender: reqStr('Pengirim', 2, 180),
-    subject: reqStr('Perihal', 2, 250),
-    letter_date: optDate,
-    received_date: optDate,
-    notes: optStr(1000),
-  }),
-  outgoing_letters: z.object({
-    letter_number: optStr(100),
-    recipient: reqStr('Penerima', 2, 180),
-    subject: reqStr('Perihal', 2, 250),
-    letter_date: optDate,
-    notes: optStr(1000),
-  }),
-  meetings: z.object({
-    title: reqStr('Judul rapat', 2, 180),
-    meeting_date: reqDate('Tanggal rapat'),
-    location: optStr(150),
-    attendees: optStr(1500),
-    minutes: optStr(4000),
-    follow_up: optStr(1500),
-  }),
-  documents: z.object({
-    title: reqStr('Judul dokumen', 2, 200),
-    document_type: optStr(100),
-    document_number: optStr(100),
-    document_date: optDate,
-    storage_url: optSafeUrl,
-    visibility: z.enum(['internal', 'pimpinan', 'publik']).default('internal'),
-    notes: optStr(1500),
-  }),
+const boolBit = z.preprocess(
+  (v) => (v === false || v === 0 || v === '0' ? 0 : 1),
+  z.union([z.literal(0), z.literal(1)])
+);
+
+const financialAccountsSchema = z.object({
+  name: reqStr('Nama akun kas', 2, 120),
+  account_type: z.enum(['cash', 'bank', 'ewallet', 'qris']).default('cash'),
+  bank_name: optStr(120),
+  account_number: optStr(80),
+  account_holder: optStr(120),
+  opening_balance: moneyOpt,
+  is_active: boolBit,
+});
+
+const transactionsSchema = z.object({
+  transaction_date: reqDate('Tanggal transaksi'),
+  account_id: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined ? 1 : Number(v)),
+    z.number({ error: 'Pilih akun kas yang valid.' }).int().positive('Pilih akun kas yang valid.')
+  ),
+  type: z.enum(['income', 'expense']),
+  category: reqStr('Kategori', 2, 100),
+  description: reqStr('Keterangan', 2, 1000),
+  amount: moneyPos,
+  payment_method: optStr(80),
+  reference_no: optStr(100),
+});
+
+const committeeMembersSchema = z.object({
+  full_name: reqStr('Nama lengkap', 2, 150),
+  position: reqStr('Jabatan', 2, 120),
+  phone: optStr(40),
+  email: optEmail,
+  start_date: optDate,
+  end_date: optDate,
+  status: z.enum(['active', 'inactive']).default('active'),
+});
+
+const programsSchema = z.object({
+  name: reqStr('Nama program', 2, 180),
+  bidang: optStr(100),
+  description: optStr(1500),
+  budget_plan: moneyOpt,
+  start_date: optDate,
+  end_date: optDate,
+  status: z.enum(['planned', 'ongoing', 'completed', 'cancelled']).default('planned'),
+});
+
+const activitiesSchema = z.object({
+  title: reqStr('Nama kegiatan', 2, 180),
+  activity_date: reqDate('Tanggal kegiatan'),
+  location: optStr(150),
+  coordinator: optStr(120),
+  description: optStr(1500),
+  status: z.enum(['planned', 'ongoing', 'completed', 'cancelled']).default('planned'),
+});
+
+const membersSchema = z.object({
+  full_name: reqStr('Nama jamaah', 2, 150),
+  phone: optStr(40),
+  email: optEmail,
+  address: optStr(500),
+  joined_at: optDate,
+  status: z.enum(['active', 'inactive']).default('active'),
+});
+
+const donorsSchema = z.object({
+  full_name: reqStr('Nama donatur', 2, 150),
+  phone: optStr(40),
+  email: optEmail,
+  notes: optStr(1000),
+});
+
+const socialAssistanceSchema = z.object({
+  recipient_name: reqStr('Nama penerima', 2, 150),
+  assistance_type: reqStr('Jenis bantuan', 2, 120),
+  amount: moneyOpt,
+  assistance_date: optDate,
+  notes: optStr(1000),
+  status: z.enum(['planned', 'ongoing', 'completed', 'cancelled']).default('planned'),
+});
+
+const assetsSchema = z.object({
+  asset_name: reqStr('Nama aset', 2, 150),
+  asset_code: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  category: optStr(100),
+  quantity: intOpt(1),
+  condition: optStr(60),
+  location: optStr(120),
+  purchase_date: optDate,
+  notes: optStr(1000),
+});
+
+const incomingLettersSchema = z.object({
+  letter_number: optStr(100),
+  sender: reqStr('Pengirim', 2, 180),
+  subject: reqStr('Perihal', 2, 250),
+  letter_date: optDate,
+  received_date: optDate,
+  notes: optStr(1000),
+});
+
+const outgoingLettersSchema = z.object({
+  letter_number: optStr(100),
+  recipient: reqStr('Penerima', 2, 180),
+  subject: reqStr('Perihal', 2, 250),
+  letter_date: optDate,
+  notes: optStr(1000),
+});
+
+const meetingsSchema = z.object({
+  title: reqStr('Judul rapat', 2, 180),
+  meeting_date: reqDate('Tanggal rapat'),
+  location: optStr(150),
+  attendees: optStr(1500),
+  minutes: optStr(4000),
+  follow_up: optStr(1500),
+});
+
+const documentsSchema = z.object({
+  title: reqStr('Judul dokumen', 2, 200),
+  document_type: optStr(100),
+  document_number: optStr(100),
+  document_date: optDate,
+  storage_url: optSafeUrl,
+  visibility: z.enum(['internal', 'pimpinan', 'publik']).default('internal'),
+  notes: optStr(1500),
+});
+
+export const resourceSchemas = {
+  financial_accounts: financialAccountsSchema,
+  transactions: transactionsSchema,
+  committee_members: committeeMembersSchema,
+  programs: programsSchema,
+  activities: activitiesSchema,
+  members: membersSchema,
+  donors: donorsSchema,
+  social_assistance: socialAssistanceSchema,
+  assets: assetsSchema,
+  incoming_letters: incomingLettersSchema,
+  outgoing_letters: outgoingLettersSchema,
+  meetings: meetingsSchema,
+  documents: documentsSchema,
+} as const;
+
+const resourceUpdateSchemas: Record<ManagedResource, z.ZodType> = {
+  financial_accounts: financialAccountsSchema.partial(),
+  transactions: transactionsSchema.partial(),
+  committee_members: committeeMembersSchema.partial(),
+  programs: programsSchema.partial(),
+  activities: activitiesSchema.partial(),
+  members: membersSchema.partial(),
+  donors: donorsSchema.partial(),
+  social_assistance: socialAssistanceSchema.partial(),
+  assets: assetsSchema.partial(),
+  incoming_letters: incomingLettersSchema.partial(),
+  outgoing_letters: outgoingLettersSchema.partial(),
+  meetings: meetingsSchema.partial(),
+  documents: documentsSchema.partial(),
 };
+
+export function parseResourceCreate(
+  key: ManagedResource,
+  raw: unknown
+): { ok: true; data: Record<string, string | number | null> } | { ok: false; error: string } {
+  const res = resourceSchemas[key].safeParse(raw);
+  if (!res.success) return { ok: false, error: firstZodError(res.error) };
+  return { ok: true, data: res.data as Record<string, string | number | null> };
+}
+
+export function parseResourceUpdate(
+  key: ManagedResource,
+  raw: Record<string, unknown>
+): { ok: true; data: Record<string, string | number | null> } | { ok: false; error: string } {
+  const res = resourceUpdateSchemas[key].safeParse(raw);
+  if (!res.success) return { ok: false, error: firstZodError(res.error) };
+  const parsedObj = res.data as Record<string, string | number | null | undefined>;
+  const filtered: Record<string, string | number | null> = {};
+  for (const field of Object.keys(parsedObj)) {
+    if (Object.hasOwn(raw, field) && parsedObj[field] !== undefined) {
+      filtered[field] = parsedObj[field] ?? null;
+    }
+  }
+  return { ok: true, data: filtered };
+}
 
 export const setupAdminSchema = z.object({
   mosqueName: optStr(150),
@@ -251,7 +321,11 @@ const optImageSrc = z
   .nullable()
   .refine((v) => {
     if (!v) return true;
-    if (v.startsWith('data:image/jpeg;base64,') || v.startsWith('data:image/png;base64,') || v.startsWith('data:image/webp;base64,')) {
+    if (
+      v.startsWith('data:image/jpeg;base64,') ||
+      v.startsWith('data:image/png;base64,') ||
+      v.startsWith('data:image/webp;base64,')
+    ) {
       return true;
     }
     if (v.startsWith('/')) return true;
@@ -308,7 +382,7 @@ export const internalAdSchema = z.object({
 });
 
 export const publicCommentSchema = z.object({
-  ad_id: z.preprocess((v) => Number(v), z.number().int().positive('Iklan tidak valid.')),
+  ad_id: z.preprocess((v) => Number(v), z.number({ error: 'Iklan tidak valid.' }).int().positive('Iklan tidak valid.')),
   author_name: reqStr('Nama pengirim', 2, 80),
   message: reqStr('Isi komentar', 2, 500),
 });
@@ -330,10 +404,10 @@ export const publicRequestReplySchema = z.object({
 export const publicSettingsSchema = z.object({
   portal_title: reqStr('Judul website', 2, 120),
   portal_subtitle: optStr(160),
-  show_kas_public: z.preprocess((v) => (v === false || v === 0 || v === '0' ? 0 : 1), z.union([z.literal(0), z.literal(1)])),
-  allow_umkm_submit: z.preprocess((v) => (v === false || v === 0 || v === '0' ? 0 : 1), z.union([z.literal(0), z.literal(1)])),
-  allow_service_submit: z.preprocess((v) => (v === false || v === 0 || v === '0' ? 0 : 1), z.union([z.literal(0), z.literal(1)])),
-  allow_comments: z.preprocess((v) => (v === false || v === 0 || v === '0' ? 0 : 1), z.union([z.literal(0), z.literal(1)])),
+  show_kas_public: boolBit,
+  allow_umkm_submit: boolBit,
+  allow_service_submit: boolBit,
+  allow_comments: boolBit,
   prayer_city: optStr(100),
   subuh: optStr(10),
   dzuhur: optStr(10),

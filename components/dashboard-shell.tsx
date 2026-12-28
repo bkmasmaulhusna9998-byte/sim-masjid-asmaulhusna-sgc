@@ -113,7 +113,7 @@ export default function DashboardShell({
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  useEffect(() => setDrawerOpen(false), [pathname]);
+  useEffect(() => { setDrawerOpen(false); }, [pathname]);
 
   const roleText = ROLE_LABELS[user.role as Role] ?? user.role.replaceAll('_', ' ');
   const initial = (user.name || 'U').trim().charAt(0).toUpperCase();
