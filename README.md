@@ -1,32 +1,29 @@
-# BKM ASMAULHUSNA — Starter Web Application
+# BKM ASMAULHUSNA v2.0 — Turso + Vercel (Tanpa Terminal Lokal)
 
-Starter aplikasi internal manajemen satu masjid berbasis PHP 8.2+ dan MySQL 8+. Paket ini menyediakan autentikasi dasar, session hardening, pembatasan percobaan login, CSRF token, password hashing, prepared statements, audit log, dashboard ringkasan, serta pencatatan transaksi keuangan yang menunggu persetujuan.
+Aplikasi manajemen masjid berbasis **Next.js 15, React 19, TypeScript, Turso libSQL, dan Vercel** yang bisa langsung dipasang lewat browser (GitHub + Vercel + Turso) **tanpa perlu menjalankan perintah lokal/terminal**.
 
-## Kebutuhan
-- PHP 8.2 atau lebih baru
-- MySQL 8.0+ / MariaDB yang kompatibel
-- Ekstensi PHP PDO MySQL
-- HTTPS aktif untuk penggunaan online
+## Yang Sudah Dilengkapi di v2.0
+1. **Zero-Terminal Setup:**
+   - **Auto-Migrate Otomatis (18 tabel):** Saat web pertama kali dibuka di Vercel, server otomatis membuat seluruh 18 tabel + indeks + `mosque_profile` + `Kas Utama` di Turso.
+   - **Halaman `/setup` Lewat Browser:** Jika belum ada akun, web otomatis membuka form pembuatan **Super Admin** pertama langsung di browser lalu mengunci halaman `/setup` secara permanen.
+   - **Struktur ZIP Flat di Root:** Semua file (`package.json`, `app/`, `lib/`, `components/`, `db/`) langsung berada di root ZIP agar Vercel langsung mendeteksi Next.js.
+2. **RBAC 8 Peran Terpusat (`lib/permissions.ts`):**
+   - Super Admin, Ketua, Wakil Ketua, Sekretaris, Bendahara, Koordinator Bidang, Operator, dan Pengawas (Read-Only).
+   - Verifikasi sesi mengecek status `is_active` langsung ke Turso + header keamanan HTTP.
+3. **Keuangan, Multi-Akun Kas, Persetujuan & Laporan PDF/Excel:**
+   - Modul **Akun Kas & Rekening** (`financial_accounts`) terhubung langsung ke transaksi.
+   - Alur persetujuan Ketua/Super Admin (`pending` -> `approved` / `rejected` wajib alasan) + transaksi final terkunci permanen.
+   - **Laporan Keuangan (`/dashboard/reports`):** ekspor **Excel 3-sheet (`.xlsx`)** dan **Cetak / Simpan PDF A4 Landscape** berkop masjid + kolom tanda tangan.
+4. **Menu Mobile Drawer, Edit Data, Kelola Pengguna & Backup:**
+   - Navigasi mobile (`☰`) lengkap untuk pengurus yang membuka dari HP.
+   - Modal Edit di semua modul, Edit/Nonaktifkan/Reset Password Pengguna, Ganti Password Mandiri, dan **Backup Data (`.json` & `.sql`)** dengan redaksi `password_hash`.
 
-## Instalasi lokal / cPanel
-1. Buat database MySQL bernama `bkm_asmaulhusna`.
-2. Import `sql/database.sql` melalui phpMyAdmin.
-3. Salin `config/config.example.php` menjadi `config/config.php`.
-4. Isi host, nama database, username, dan password database.
-5. Arahkan document root domain ke folder `public`. Jika hosting tidak mengizinkan, pindahkan isi `public` ke `public_html` dan sesuaikan jalur `require` pada `index.php`.
-6. Buka `/setup.php`, lalu buat akun Super Admin dengan kata sandi minimal 12 karakter.
-7. Segera hapus `setup.php` setelah admin berhasil dibuat.
-8. Buka `/index.php?page=login` dan masuk.
-
-## Catatan keamanan wajib sebelum produksi
-- Pastikan HTTPS aktif.
-- Jangan letakkan `config/config.php`, folder `app`, `sql`, dan `storage` di area publik. Cara terbaik: document root hanya folder `public`.
-- Batasi izin folder/file sesuai kebutuhan hosting; jangan gunakan permission 777.
-- Siapkan backup database dan file terenkripsi di lokasi terpisah, dan uji pemulihannya.
-- Buat kebijakan persetujuan transaksi dua orang, bukti transaksi, penutupan periode, dan rekonsiliasi kas sebelum dipakai operasional.
-- Konfigurasikan role/permission sesuai struktur pengurus sebelum akun selain Super Admin diberikan.
-- Tambahkan validasi unggahan, antivirus bila tersedia, kebijakan retensi data, dan prosedur persetujuan akses data pribadi.
-- Jangan gunakan data jamaah nyata saat pengujian.
-
-## Status implementasi
-Ini adalah fondasi/MVP awal, bukan sistem produksi yang seluruh modulnya telah selesai. Dashboard, login, audit log, dan input transaksi dasar berfungsi. Modul profil, pengurus, program, jamaah, aset, surat, laporan, pengelolaan pengguna, persetujuan transaksi, unggah dokumen, ekspor PDF/Excel, backup terjadwal, dan manajemen izin granular masih memerlukan implementasi lanjutan dan pengujian.
+## Cara Pasang Langsung di GitHub + Vercel (Tanpa Laptop/Terminal)
+1. **Siapkan Turso:** Buat database `bkm-asmaulhusna` di https://turso.tech, salin **Database URL** (`libsql://...`) dan buat **Auth Token**.
+2. **Upload ke GitHub:** Ekstrak `BKM_ASMAULHUSNA_v2.0_Turso_Vercel.zip`, lalu drag-and-drop **seluruh isi file & foldernya** (pastikan `package.json` berada langsung di halaman utama repositori, bukan di dalam subfolder!).
+3. **Isi Environment Variables di Vercel** (Menu kiri → **Environment Variables**):
+   - `TURSO_DATABASE_URL` = `libsql://...`
+   - `TURSO_AUTH_TOKEN` = token dari Turso
+   - `AUTH_SECRET` = kata acak rahasia minimal 32 karakter (contoh: gabungkan 40 huruf+angka acak)
+   - `APP_URL` = `https://sim-masjid-asmaulhusna-sgc.vercel.app` (sesuaikan domain Vercel Anda)
+4. **Redeploy di Vercel** → tunggu build selesai (~40–60 detik, bukan 3 detik) → klik **Visit** → isi form **Buat Super Admin** pertama langsung di layar!
