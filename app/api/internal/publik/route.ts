@@ -19,7 +19,7 @@ export async function GET() {
     }
 
     const [adsRes, commentsRes, reqsRes, settingsRes] = await Promise.all([
-      db.execute('SELECT * FROM public_ads ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END, ad_group ASC, sort_order ASC, id DESC LIMIT 300'),
+      db.execute(`SELECT * FROM public_ads ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END, ad_group ASC, sort_order ASC, id DESC LIMIT 300`),
       db.execute(
         `SELECT c.*, a.title AS ad_title, a.ad_group
          FROM public_ad_comments c
