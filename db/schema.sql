@@ -227,3 +227,78 @@ CREATE INDEX IF NOT EXISTS idx_backup_created ON backup_logs(created_at);
 
 INSERT OR IGNORE INTO mosque_profile(id, name) VALUES (1, 'BKM ASMAULHUSNA');
 INSERT OR IGNORE INTO financial_accounts(id, name, account_type, opening_balance, is_active) VALUES (1, 'Kas Utama', 'cash', 0, 1);
+CREATE TABLE IF NOT EXISTS public_ads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ad_group TEXT NOT NULL CHECK(ad_group IN ('program','umkm')),
+  category TEXT NOT NULL DEFAULT 'Umum',
+  title TEXT NOT NULL,
+  subtitle TEXT DEFAULT '',
+  description TEXT NOT NULL,
+  price_label TEXT DEFAULT '',
+  contact_name TEXT DEFAULT '',
+  contact_wa TEXT DEFAULT '',
+  image_url TEXT DEFAULT '',
+  badge_label TEXT DEFAULT '',
+  cta_url TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+  sort_order INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS public_ad_comments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ad_id INTEGER NOT NULL,
+  author_name TEXT NOT NULL,
+  message TEXT NOT NULL,
+  is_official INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(ad_id) REFERENCES public_ads(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_code TEXT NOT NULL UNIQUE,
+  request_type TEXT NOT NULL CHECK(request_type IN ('layanan','aspirasi')),
+  category TEXT NOT NULL DEFAULT 'Umum',
+  requester_name TEXT NOT NULL,
+  requester_phone TEXT DEFAULT '',
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'menunggu' CHECK(status IN ('menunggu','diproses','selesai','ditolak')),
+  admin_reply TEXT DEFAULT '',
+  handled_by INTEGER,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(handled_by) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS public_settings (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  portal_title TEXT NOT NULL DEFAULT 'MASJID ASMAUL HUSNA',
+  portal_subtitle TEXT DEFAULT 'Portal Warga & Informasi Resmi Masjid',
+  show_kas_public INTEGER NOT NULL DEFAULT 1,
+  allow_umkm_submit INTEGER NOT NULL DEFAULT 1,
+  allow_service_submit INTEGER NOT NULL DEFAULT 1,
+  allow_comments INTEGER NOT NULL DEFAULT 1,
+  prayer_city TEXT DEFAULT 'Subang, Jawa Barat',
+  subuh TEXT DEFAULT '04:22',
+  dzuhur TEXT DEFAULT '11:55',
+  ashar TEXT DEFAULT '15:18',
+  maghrib TEXT DEFAULT '18:04',
+  isya TEXT DEFAULT '19:19',
+  khatib_jumat TEXT DEFAULT 'Ustadz H. Ahmad Fauzi, Lc.',
+  imam_jumat TEXT DEFAULT 'Ustadz Abdul Rojak',
+  infaq_bank TEXT DEFAULT 'Bank Syariah Indonesia (BSI)',
+  infaq_rekening TEXT DEFAULT '7123456789',
+  infaq_atas_nama TEXT DEFAULT 'BKM Masjid Asmaul Husna',
+  qris_url TEXT DEFAULT '',
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_public_ads_group_status ON public_ads(ad_group, status);
+CREATE INDEX IF NOT EXISTS idx_public_comments_ad ON public_ad_comments(ad_id);
+CREATE INDEX IF NOT EXISTS idx_public_requests_ticket ON public_requests(ticket_code);
+CREATE INDEX IF NOT EXISTS idx_public_requests_status ON public_requests(status);
+
+INSERT OR IGNORE INTO public_settings(id, portal_title) VALUES (1, 'MASJID ASMAUL HUSNA');

@@ -1,9 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 
 export default function SetupForm() {
-  const [mosqueName, setMosqueName] = useState('BKM ASMAULHUSNA');
+  const [mosqueName, setMosqueName] = useState('MASJID ASMAUL HUSNA');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
@@ -42,11 +43,18 @@ export default function SetupForm() {
   return (
     <main className="loginbg">
       <form className="loginbox" onSubmit={submit}>
-        <div className="loginlogo">م</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <img
+            src="/logo-bkm.png"
+            alt="Logo BKM Asmaul Husna"
+            style={{ width: 60, height: 60, borderRadius: 18, objectFit: 'cover', border: '2px solid #C3AB74' }}
+          />
+          <Link href="/" className="btn neutral sm">← Portal Warga</Link>
+        </div>
         <p className="eyebrow" style={{ marginTop: 18 }}>AKTIVASI AWAL — TANPA TERMINAL</p>
         <h1 className="h1">Buat Super Admin BKM</h1>
         <p className="muted">
-          Database 18 tabel Turso sudah siap otomatis. Buat akun <strong>Super Admin</strong> pertama di sini. Setelah selesai, halaman ini otomatis terkunci permanen.
+          Database 22 tabel Turso sudah siap otomatis. Buat akun <strong>Super Admin</strong> pertama di sini. Setelah selesai, halaman ini otomatis terkunci permanen.
         </p>
         {error && <div className="alert error">{error}</div>}
         <div className="field">

@@ -242,3 +242,108 @@ export const transactionDecisionSchema = z.object({
 export function firstZodError(err: z.ZodError): string {
   return err.issues[0]?.message ?? 'Data tidak valid.';
 }
+
+const optImageSrc = z
+  .string()
+  .trim()
+  .max(450000, 'Ukuran gambar terlalu besar (maksimal ~300KB).')
+  .optional()
+  .nullable()
+  .refine((v) => {
+    if (!v) return true;
+    if (v.startsWith('data:image/jpeg;base64,') || v.startsWith('data:image/png;base64,') || v.startsWith('data:image/webp;base64,')) {
+      return true;
+    }
+    if (v.startsWith('/')) return true;
+    try {
+      const u = new URL(v);
+      return u.protocol === 'https:' || u.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  }, 'URL gambar tidak valid.')
+  .transform((v) => v ?? '');
+
+export const publicUmkmSubmitSchema = z.object({
+  category: reqStr('Kategori UMKM', 2, 60),
+  title: reqStr('Judul iklan / usaha', 3, 120),
+  subtitle: optStr(120),
+  description: reqStr('Deskripsi iklan', 10, 1000),
+  price_label: optStr(60),
+  contact_name: reqStr('Nama pemilik usaha', 2, 100),
+  contact_wa: z
+    .string()
+    .trim()
+    .min(8, 'Nomor WhatsApp minimal 8 digit.')
+    .max(30)
+    .transform((v) => {
+      const d = v.replace(/[^0-9]/g, '');
+      if (d.startsWith('0')) return '62' + d.slice(1);
+      if (d.startsWith('8')) return '62' + d;
+      return d;
+    }),
+  image_url: optImageSrc,
+});
+
+export const internalAdSchema = z.object({
+  ad_group: z.enum(['program', 'umkm']),
+  category: reqStr('Kategori', 2, 60),
+  title: reqStr('Judul poster', 2, 140),
+  subtitle: optStr(140),
+  description: reqStr('Deskripsi', 5, 1500),
+  price_label: optStr(80),
+  contact_name: optStr(100),
+  contact_wa: optStr(30).transform((v) => {
+    const d = v.replace(/[^0-9]/g, '');
+    if (!d) return '';
+    if (d.startsWith('0')) return '62' + d.slice(1);
+    if (d.startsWith('8')) return '62' + d;
+    return d;
+  }),
+  image_url: optImageSrc,
+  badge_label: optStr(40),
+  cta_url: optSafeUrl,
+  status: z.enum(['pending', 'approved', 'rejected']).default('approved'),
+  sort_order: intOpt(1),
+});
+
+export const publicCommentSchema = z.object({
+  ad_id: z.preprocess((v) => Number(v), z.number().int().positive('Iklan tidak valid.')),
+  author_name: reqStr('Nama pengirim', 2, 80),
+  message: reqStr('Isi komentar', 2, 500),
+});
+
+export const publicRequestSchema = z.object({
+  request_type: z.enum(['layanan', 'aspirasi']),
+  category: reqStr('Kategori', 2, 80),
+  requester_name: reqStr('Nama pemohon', 2, 100),
+  requester_phone: optStr(30),
+  subject: reqStr('Perihal', 3, 150),
+  message: reqStr('Rincian pesan / permintaan', 8, 1500),
+});
+
+export const publicRequestReplySchema = z.object({
+  status: z.enum(['menunggu', 'diproses', 'selesai', 'ditolak']),
+  admin_reply: optStr(1000),
+});
+
+export const publicSettingsSchema = z.object({
+  portal_title: reqStr('Judul website', 2, 120),
+  portal_subtitle: optStr(160),
+  show_kas_public: z.preprocess((v) => (v === false || v === 0 || v === '0' ? 0 : 1), z.union([z.literal(0), z.literal(1)])),
+  allow_umkm_submit: z.preprocess((v) => (v === false || v === 0 || v === '0' ? 0 : 1), z.union([z.literal(0), z.literal(1)])),
+  allow_service_submit: z.preprocess((v) => (v === false || v === 0 || v === '0' ? 0 : 1), z.union([z.literal(0), z.literal(1)])),
+  allow_comments: z.preprocess((v) => (v === false || v === 0 || v === '0' ? 0 : 1), z.union([z.literal(0), z.literal(1)])),
+  prayer_city: optStr(100),
+  subuh: optStr(10),
+  dzuhur: optStr(10),
+  ashar: optStr(10),
+  maghrib: optStr(10),
+  isya: optStr(10),
+  khatib_jumat: optStr(120),
+  imam_jumat: optStr(120),
+  infaq_bank: optStr(100),
+  infaq_rekening: optStr(80),
+  infaq_atas_nama: optStr(120),
+  qris_url: optImageSrc,
+});

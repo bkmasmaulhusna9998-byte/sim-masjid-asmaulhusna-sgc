@@ -19,6 +19,10 @@ const BACKUP_TABLES = [
   'outgoing_letters',
   'meetings',
   'documents',
+  'public_ads',
+  'public_ad_comments',
+  'public_requests',
+  'public_settings',
   'backup_logs',
   'audit_logs',
 ] as const;

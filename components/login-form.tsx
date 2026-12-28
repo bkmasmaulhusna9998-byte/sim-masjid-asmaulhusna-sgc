@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 
 export default function LoginForm() {
@@ -31,10 +32,17 @@ export default function LoginForm() {
   return (
     <main className="loginbg">
       <form className="loginbox" onSubmit={submit}>
-        <div className="loginlogo">م</div>
-        <p className="eyebrow" style={{ marginTop: 18 }}>SISTEM INFORMASI MANAJEMEN</p>
-        <h1 className="h1">BKM ASMAULHUSNA</h1>
-        <p className="muted">Masuk menggunakan akun pengurus masjid yang terdaftar.</p>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <img
+            src="/logo-bkm.png"
+            alt="Logo BKM Asmaul Husna"
+            style={{ width: 60, height: 60, borderRadius: 18, objectFit: 'cover', border: '2px solid #C3AB74' }}
+          />
+          <Link href="/" className="btn neutral sm">← Portal Warga</Link>
+        </div>
+        <p className="eyebrow" style={{ marginTop: 18 }}>PANEL INTERNAL BKM</p>
+        <h1 className="h1">MASJID ASMAUL HUSNA</h1>
+        <p className="muted">Masuk menggunakan akun pengurus BKM yang terdaftar.</p>
         {error && <div className="alert error">{error}</div>}
         <div className="field">
           <label>USERNAME</label>
@@ -45,10 +53,10 @@ export default function LoginForm() {
           <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <button type="submit" className="btn" style={{ width: '100%', marginTop: 12 }} disabled={busy}>
-          {busy ? 'Memeriksa…' : 'Masuk ke Aplikasi'}
+          {busy ? 'Memeriksa…' : 'Masuk Panel Internal BKM'}
         </button>
         <p className="muted" style={{ fontSize: 11, marginTop: 18 }}>
-          Dilindungi JWT HttpOnly Cookie, bcrypt, dan audit aktivitas.
+          Dilindungi JWT HttpOnly Cookie, bcrypt, RBAC 8 peran, dan audit aktivitas.
         </p>
       </form>
     </main>

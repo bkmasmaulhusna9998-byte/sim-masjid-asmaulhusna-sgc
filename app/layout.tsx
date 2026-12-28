@@ -3,8 +3,8 @@ import './globals.css';
 import { ToastProvider } from '@/components/toast-provider';
 
 export const metadata: Metadata = {
-  title: 'BKM ASMAULHUSNA — Sistem Informasi Manajemen Masjid',
-  description: 'Aplikasi manajemen masjid berbasis Next.js, Turso libSQL, dan Vercel.',
+  title: 'MASJID ASMAUL HUSNA — Portal Warga & SIM BKM',
+  description: 'Website resmi Masjid Asmaul Husna: program masjid, jadwal sholat, iklan UMKM warga, transparansi kas terverifikasi, dan panel internal BKM.',
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };

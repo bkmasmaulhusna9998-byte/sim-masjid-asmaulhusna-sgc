@@ -154,3 +154,11 @@ export function hasModuleAction(
   if (!perm) return false;
   return perm[action].includes(role as Role);
 }
+
+export function canManagePublicPortal(role: string): boolean {
+  return ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'bendahara', 'operator'].includes(role);
+}
+
+export function canEditPublicSettings(role: string): boolean {
+  return ['super_admin', 'ketua', 'sekretaris', 'bendahara'].includes(role);
+}
