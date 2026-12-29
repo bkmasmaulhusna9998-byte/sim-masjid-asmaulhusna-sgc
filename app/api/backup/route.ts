@@ -23,6 +23,12 @@ const BACKUP_TABLES = [
   'public_ad_comments',
   'public_requests',
   'public_settings',
+  'prayer_cache',
+  'friday_schedules',
+  'kajian_rutin',
+  'irma_members',
+  'irma_programs',
+  'ig_post_logs',
   'backup_logs',
   'audit_logs',
 ] as const;

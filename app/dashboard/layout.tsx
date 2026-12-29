@@ -13,19 +13,21 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!user) redirect('/login');
 
   let mosqueName = 'MASJID ASMAUL HUSNA';
-  let pendingPublic = 0;
+  let pendingUmkm = 0;
+  let pendingTx = 0;
   try {
-    const [prof, pAds, pReqs] = await Promise.all([
+    const [prof, pAds, pTx] = await Promise.all([
       db.execute('SELECT name FROM mosque_profile WHERE id=1'),
-      db.execute("SELECT COUNT(*) AS total FROM public_ads WHERE status='pending'"),
-      db.execute("SELECT COUNT(*) AS total FROM public_requests WHERE status='menunggu'"),
+      db.execute(`SELECT COUNT(*) AS total FROM public_ads WHERE ad_group='umkm' AND status='pending'`),
+      db.execute(`SELECT COUNT(*) AS total FROM transactions WHERE status='pending'`),
     ]);
     if (prof.rows[0]?.name) mosqueName = String(prof.rows[0].name);
-    pendingPublic = Number(pAds.rows[0]?.total ?? 0) + Number(pReqs.rows[0]?.total ?? 0);
+    pendingUmkm = Number(pAds.rows[0]?.total ?? 0);
+    pendingTx = Number(pTx.rows[0]?.total ?? 0);
   } catch {}
 
   return (
-    <DashboardShell user={user} mosqueName={mosqueName} pendingPublic={pendingPublic}>
+    <DashboardShell user={user} mosqueName={mosqueName} pendingUmkm={pendingUmkm} pendingTx={pendingTx}>
       {children}
     </DashboardShell>
   );

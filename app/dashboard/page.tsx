@@ -1,254 +1,205 @@
 import Link from 'next/link';
-import { db, ensureDb } from '@/lib/db';
+import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
-import { formatRupiah, formatTanggal } from '@/lib/format';
-import { canAccessReports, canApproveTransactions, hasModuleAction } from '@/lib/permissions';
+import { canApproveTransactions } from '@/lib/permissions';
+import { formatDateTimeWib, formatRupiah, formatTanggal } from '@/lib/format';
+import { getOnlinePrayerTimes, getWibDateStr } from '@/lib/prayer';
+import { isInstagramConfigured } from '@/lib/instagram';
 import ApprovalActions from '@/components/approval-actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function DashboardPage() {
-  await ensureDb();
+export default async function DashboardHomePage() {
   const user = await getSession();
-  const role = user?.role ?? 'operator';
-  const canSeeFinance = hasModuleAction(role, 'transactions', 'read');
-  const canApprove = canApproveTransactions(role);
+  const canApprove = user ? canApproveTransactions(user.role) : false;
+  const today = getWibDateStr(0);
 
   const [
-    openingRes,
-    incomeRes,
-    expenseRes,
-    pendingCountRes,
-    pendingListRes,
-    monthlyRes,
-    programsRes,
-    assetsRes,
-    activitiesRes,
-    upcomingRes,
+    accountsRes,
+    txTotalsRes,
+    pendingTxRes,
+    pendingUmkmRes,
+    nextFridayRes,
+    lastIgRes,
+    prayerToday,
   ] = await Promise.all([
-    db.execute('SELECT COALESCE(SUM(opening_balance),0) AS total FROM financial_accounts WHERE is_active=1'),
-    db.execute("SELECT COALESCE(SUM(amount),0) AS total FROM transactions WHERE type='income' AND status='approved'"),
-    db.execute("SELECT COALESCE(SUM(amount),0) AS total FROM transactions WHERE type='expense' AND status='approved'"),
-    db.execute("SELECT COUNT(*) AS total FROM transactions WHERE status='pending'"),
-    canSeeFinance
-      ? db.execute(
-          `SELECT t.id, t.transaction_date, t.type, t.category, t.description, t.amount, u.name AS created_by_name
-           FROM transactions t
-           LEFT JOIN users u ON u.id = t.created_by
-           WHERE t.status='pending'
-           ORDER BY t.transaction_date DESC, t.id DESC
-           LIMIT 8`
-        )
-      : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
-    canSeeFinance
-      ? db.execute(
-          `SELECT substr(transaction_date, 1, 7) AS ym,
-                  COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END), 0) AS total_in,
-                  COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END), 0) AS total_out
-           FROM transactions
-           WHERE status='approved'
-           GROUP BY substr(transaction_date, 1, 7)
-           ORDER BY ym DESC
-           LIMIT 6`
-        )
-      : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
-    db.execute('SELECT COUNT(*) AS total FROM programs'),
-    db.execute('SELECT COUNT(*) AS total FROM assets'),
-    db.execute("SELECT COUNT(*) AS total FROM activities WHERE activity_date >= date('now')"),
+    db.execute('SELECT COALESCE(SUM(opening_balance), 0) AS total FROM financial_accounts WHERE is_active=1'),
     db.execute(
-      `SELECT id, title, activity_date, location, status
-       FROM activities
-       WHERE activity_date >= date('now')
-       ORDER BY activity_date ASC
+      `SELECT
+         COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END), 0) AS total_in,
+         COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END), 0) AS total_out
+       FROM transactions
+       WHERE status='approved'`
+    ),
+    db.execute(
+      `SELECT t.id, t.transaction_date, t.type, t.category, t.description, t.amount, u.name AS created_by_name
+       FROM transactions t
+       LEFT JOIN users u ON u.id = t.created_by
+       WHERE t.status='pending'
+       ORDER BY t.id DESC
        LIMIT 5`
     ),
+    db.execute(`SELECT COUNT(*) AS total FROM public_ads WHERE ad_group='umkm' AND status='pending'`),
+    db.execute({
+      sql: 'SELECT * FROM friday_schedules WHERE friday_date >= ? ORDER BY friday_date ASC LIMIT 1',
+      args: [today],
+    }),
+    db.execute('SELECT * FROM ig_post_logs ORDER BY id DESC LIMIT 1'),
+    getOnlinePrayerTimes({ dateStr: today }),
   ]);
 
-  const openingTotal = Number(openingRes.rows[0]?.total ?? 0);
-  const incomeTotal = Number(incomeRes.rows[0]?.total ?? 0);
-  const expenseTotal = Number(expenseRes.rows[0]?.total ?? 0);
-  const saldo = openingTotal + incomeTotal - expenseTotal;
-  const pendingCount = Number(pendingCountRes.rows[0]?.total ?? 0);
-
-  const chartData = [...monthlyRes.rows].reverse().map((r) => ({
-    ym: String(r.ym ?? ''),
-    inVal: Number(r.total_in ?? 0),
-    outVal: Number(r.total_out ?? 0),
-  }));
-  const maxBar = Math.max(1, ...chartData.flatMap((c) => [c.inVal, c.outVal]));
+  const opening = Number(accountsRes.rows[0]?.total ?? 0);
+  const totalIn = Number(txTotalsRes.rows[0]?.total_in ?? 0);
+  const totalOut = Number(txTotalsRes.rows[0]?.total_out ?? 0);
+  const saldo = opening + totalIn - totalOut;
+  const pendingUmkm = Number(pendingUmkmRes.rows[0]?.total ?? 0);
+  const nextFriday = nextFridayRes.rows[0] ?? null;
+  const lastIg = lastIgRes.rows[0] ?? null;
+  const igReady = isInstagramConfigured();
 
   return (
     <main className="content">
-      <div className="row" style={{ marginBottom: 12 }}>
+      <div className="row" style={{ marginBottom: 16 }}>
         <div>
-          <p className="eyebrow">RINGKASAN MANAJEMEN</p>
-          <h1 className="h1">Dashboard BKM</h1>
-          <p className="muted">Ringkasan kondisi keuangan terverifikasi, administrasi, dan agenda masjid.</p>
+          <p className="eyebrow">BERANDA PANEL INTERNAL</p>
+          <h1 className="h1">Assalamu&apos;alaikum, {user?.name}</h1>
+          <p className="muted">Ringkasan operasional Masjid Asmaul Husna hari ini ({formatTanggal(today)}).</p>
         </div>
         <div className="actions">
-          {canAccessReports(role) && (
-            <Link href="/dashboard/reports" className="btn gold">
-              Laporan PDF / Excel →
-            </Link>
-          )}
-          {hasModuleAction(role, 'transactions', 'create') && (
-            <Link href="/dashboard/transactions" className="btn">
-              + Catat Transaksi
-            </Link>
-          )}
+          <Link href="/dashboard/ibadah?tab=ig" className="btn gold sm">📸 Studio Auto-Post IG</Link>
+          <Link href="/dashboard/keuangan" className="btn sm">+ Catat Kas</Link>
         </div>
       </div>
 
-      {canSeeFinance && (
-        <section className="grid-4">
-          <div className="card card-hero">
-            <span className="muted">Saldo Kas Terverifikasi</span>
-            <div className="metric" style={{ color: '#f6df97' }}>{formatRupiah(saldo)}</div>
-            <span className="pill gold">Saldo awal + transaksi disetujui</span>
+      <div className="grid-3">
+        <div className="card card-hero">
+          <span className="muted">Saldo Kas Terverifikasi</span>
+          <div className="metric" style={{ color: '#E8D29B' }}>{formatRupiah(saldo)}</div>
+          <div className="muted" style={{ fontSize: 11.5 }}>
+            Masuk {formatRupiah(totalIn)} • Keluar {formatRupiah(totalOut)}
           </div>
-          <div className="card">
-            <span className="muted">Total Pemasukan</span>
-            <div className="metric" style={{ color: 'var(--green)' }}>{formatRupiah(incomeTotal)}</div>
-            <span className="pill approved">Disetujui</span>
-          </div>
-          <div className="card">
-            <span className="muted">Total Pengeluaran</span>
-            <div className="metric" style={{ color: 'var(--danger)' }}>{formatRupiah(expenseTotal)}</div>
-            <span className="pill blue">Tercatat</span>
-          </div>
-          <div className="card">
-            <span className="muted">Menunggu Persetujuan</span>
-            <div className="metric" style={{ color: pendingCount > 0 ? 'var(--amber)' : 'var(--green)' }}>
-              {pendingCount}
-            </div>
-            <span className={`pill ${pendingCount > 0 ? 'pending' : 'approved'}`}>
-              {pendingCount > 0 ? 'Perlu verifikasi Ketua' : 'Semua terverifikasi'}
-            </span>
-          </div>
-        </section>
-      )}
+        </div>
 
-      <section className="grid-4">
         <div className="card">
-          <span className="muted">Program Kerja</span>
-          <div className="metric">{String(programsRes.rows[0]?.total ?? 0)}</div>
-          <Link href="/dashboard/programs" className="muted" style={{ color: 'var(--green)', fontWeight: 700, fontSize: 12 }}>Lihat program →</Link>
-        </div>
-        <div className="card">
-          <span className="muted">Inventaris &amp; Aset</span>
-          <div className="metric">{String(assetsRes.rows[0]?.total ?? 0)}</div>
-          <Link href="/dashboard/assets" className="muted" style={{ color: 'var(--green)', fontWeight: 700, fontSize: 12 }}>Lihat aset →</Link>
-        </div>
-        <div className="card">
-          <span className="muted">Kegiatan Mendatang</span>
-          <div className="metric">{String(activitiesRes.rows[0]?.total ?? 0)}</div>
-          <Link href="/dashboard/activities" className="muted" style={{ color: 'var(--green)', fontWeight: 700, fontSize: 12 }}>Lihat agenda →</Link>
-        </div>
-        <div className="card">
-          <span className="muted">Status Database</span>
-          <div className="metric" style={{ color: 'var(--green)' }}>Aktif</div>
-          <span className="pill approved">Turso 18 tabel siap</span>
-        </div>
-      </section>
-
-      <section className="grid-2">
-        {canSeeFinance && (
-          <div className="card">
-            <div className="row" style={{ marginBottom: 8 }}>
-              <div>
-                <h3 className="h3">Arus Kas 6 Bulan Terakhir</h3>
-                <p className="muted" style={{ fontSize: 12 }}>Transaksi berstatus Disetujui (Hijau = Masuk, Emas = Keluar)</p>
-              </div>
-            </div>
-            {chartData.length === 0 ? (
-              <p className="muted" style={{ padding: '24px 0', textAlign: 'center' }}>Belum ada transaksi disetujui.</p>
-            ) : (
-              <div className="chart-bars">
-                {chartData.map((c) => (
-                  <div key={c.ym} className="chart-col" title={`${c.ym} | Masuk: ${formatRupiah(c.inVal)} | Keluar: ${formatRupiah(c.outVal)}`}>
-                    <div className="chart-pair">
-                      <div className="bar in" style={{ height: `${Math.max(4, Math.round((c.inVal / maxBar) * 124))}px` }} />
-                      <div className="bar out" style={{ height: `${Math.max(4, Math.round((c.outVal / maxBar) * 124))}px` }} />
-                    </div>
-                    <span className="chart-lbl">{c.ym.slice(5)}/{c.ym.slice(2, 4)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+          <span className="muted">Antrean Tugas Pengurus</span>
+          <div className="metric">{pendingTxRes.rows.length + pendingUmkm}</div>
+          <div className="actions" style={{ marginTop: 4 }}>
+            <Link href="/dashboard/keuangan" className="pill pending">{pendingTxRes.rows.length} Kas Menunggu</Link>
+            <Link href="/dashboard/umkm" className="pill gold">{pendingUmkm} UMKM Baru</Link>
           </div>
-        )}
+        </div>
+
+        <div className="card">
+          <span className="muted">Auto-Post Instagram (22:30 WIB)</span>
+          <div className="metric" style={{ fontSize: 20 }}>
+            {igReady ? 'Terhubung API ✓' : 'Mode Unduh PNG'}
+          </div>
+          <div className="muted" style={{ fontSize: 11.5 }}>
+            {lastIg
+              ? `Terakhir: ${String(lastIg.post_type).toUpperCase()} (${String(lastIg.status)}) • ${formatDateTimeWib(lastIg.created_at)}`
+              : 'Belum ada riwayat posting. Buka Studio IG untuk uji coba.'}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <div className="row" style={{ marginBottom: 10 }}>
+            <div>
+              <h3 className="h3">Jadwal Sholat Online ({prayerToday.city_name})</h3>
+              <p className="muted" style={{ fontSize: 12 }}>Sumber: {prayerToday.source.toUpperCase()} Kemenag RI</p>
+            </div>
+            <Link href="/dashboard/ibadah" className="btn secondary sm">Atur Kota</Link>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+            {[
+              ['Subuh', prayerToday.subuh],
+              ['Dzuhur', prayerToday.dzuhur],
+              ['Ashar', prayerToday.ashar],
+              ['Maghrib', prayerToday.maghrib],
+              ['Isya', prayerToday.isya],
+            ].map(([n, t]) => (
+              <div key={n} style={{ padding: '10px 6px', borderRadius: 12, background: '#FAF5EB', border: '1px solid #E3DAC8', textAlign: 'center' }}>
+                <div style={{ fontSize: 10.5, fontWeight: 700, color: '#6B5C3A' }}>{n}</div>
+                <div style={{ fontWeight: 800, fontSize: 15, color: '#1C432A', marginTop: 2 }}>{t}</div>
+              </div>
+            ))}
+          </div>
+        </div>
 
         <div className="card">
           <div className="row" style={{ marginBottom: 10 }}>
             <div>
-              <h3 className="h3">Agenda Kegiatan Terdekat</h3>
-              <p className="muted" style={{ fontSize: 12 }}>Jadwal kegiatan masjid mulai hari ini</p>
-            </div>
-            <Link href="/dashboard/activities" className="btn secondary sm">Semua</Link>
-          </div>
-          {upcomingRes.rows.length === 0 ? (
-            <p className="muted" style={{ padding: '24px 0', textAlign: 'center' }}>Belum ada kegiatan terjadwal.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {upcomingRes.rows.map((a) => (
-                <div key={Number(a.id)} className="row" style={{ padding: '9px 12px', borderRadius: 12, background: '#f7faf8', border: '1px solid var(--line)' }}>
-                  <div>
-                    <strong style={{ fontSize: 13 }}>{String(a.title)}</strong>
-                    <div className="muted" style={{ fontSize: 11.5 }}>
-                      {formatTanggal(a.activity_date)} • {String(a.location || 'Masjid')}
-                    </div>
-                  </div>
-                  <span className={`pill ${String(a.status ?? 'planned')}`}>{String(a.status ?? 'planned')}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {canSeeFinance && pendingListRes.rows.length > 0 && (
-        <div className="card" style={{ marginTop: 14 }}>
-          <div className="row" style={{ marginBottom: 12 }}>
-            <div>
-              <h3 className="h3">Antrean Persetujuan Transaksi ({pendingCount})</h3>
+              <h3 className="h3">Petugas Jumat Terdekat</h3>
               <p className="muted" style={{ fontSize: 12 }}>
-                {canApprove
-                  ? 'Setujui atau tolak transaksi yang baru dicatat Bendahara.'
-                  : 'Menunggu verifikasi Ketua / Super Admin.'}
+                {nextFriday ? formatTanggal(String(nextFriday.friday_date)) : 'Belum dijadwalkan'}
               </p>
             </div>
-            <Link href="/dashboard/transactions" className="btn secondary sm">Buka Keuangan →</Link>
+            <Link href="/dashboard/ibadah" className="btn secondary sm">Kelola Jadwal</Link>
           </div>
+          {nextFriday ? (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12.5 }}>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: '#FAF5EB' }}>
+                <span className="muted" style={{ fontSize: 10.5 }}>Khatib</span>
+                <strong style={{ display: 'block', color: '#1C432A' }}>{String(nextFriday.khatib)}</strong>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: '#FAF5EB' }}>
+                <span className="muted" style={{ fontSize: 10.5 }}>Imam</span>
+                <strong style={{ display: 'block', color: '#1C432A' }}>{String(nextFriday.imam || '—')}</strong>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: '#FAF5EB' }}>
+                <span className="muted" style={{ fontSize: 10.5 }}>Muadzin</span>
+                <strong style={{ display: 'block' }}>{String(nextFriday.muadzin || '—')}</strong>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: '#FAF5EB' }}>
+                <span className="muted" style={{ fontSize: 10.5 }}>Bilal</span>
+                <strong style={{ display: 'block' }}>{String(nextFriday.bilal || '—')}</strong>
+              </div>
+            </div>
+          ) : (
+            <p className="muted">Silakan tambahkan jadwal petugas Jumat di menu Ibadah &amp; Program.</p>
+          )}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="row" style={{ marginBottom: 12 }}>
+          <div>
+            <h3 className="h3">Transaksi Kas Menunggu Persetujuan Ketua</h3>
+            <p className="muted" style={{ fontSize: 12 }}>Transaksi baru masuk saldo website setelah disetujui Ketua / Super Admin.</p>
+          </div>
+          <Link href="/dashboard/keuangan" className="btn secondary sm">Buka Keuangan →</Link>
+        </div>
+
+        {pendingTxRes.rows.length === 0 ? (
+          <p className="muted" style={{ padding: '12px 0' }}>Tidak ada transaksi yang menunggu persetujuan.</p>
+        ) : (
           <div className="tablewrap">
             <table>
               <thead>
                 <tr>
                   <th>Tanggal</th>
-                  <th>Jenis</th>
-                  <th>Kategori &amp; Keterangan</th>
-                  <th className="num">Nominal</th>
-                  <th>Pencatat</th>
-                  {canApprove && <th>Aksi</th>}
+                  <th>Jenis &amp; Kategori</th>
+                  <th>Keterangan</th>
+                  <th>Nominal</th>
+                  {canApprove && <th>Persetujuan</th>}
                 </tr>
               </thead>
               <tbody>
-                {pendingListRes.rows.map((tx) => (
+                {pendingTxRes.rows.map((tx) => (
                   <tr key={Number(tx.id)}>
-                    <td className="nowrap">{formatTanggal(tx.transaction_date)}</td>
-                    <td>
+                    <td className="nowrap">{formatTanggal(String(tx.transaction_date))}</td>
+                    <td className="nowrap">
                       <span className={`pill ${tx.type === 'income' ? 'approved' : 'rejected'}`}>
                         {tx.type === 'income' ? 'Masuk' : 'Keluar'}
-                      </span>
-                    </td>
-                    <td>
+                      </span>{' '}
                       <strong>{String(tx.category)}</strong>
-                      <div className="muted" style={{ fontSize: 11.5 }}>{String(tx.description)}</div>
                     </td>
-                    <td className="num" style={{ fontWeight: 800 }}>{formatRupiah(tx.amount)}</td>
-                    <td className="nowrap" style={{ fontSize: 12 }}>{String(tx.created_by_name ?? '—')}</td>
+                    <td>{String(tx.description)}</td>
+                    <td className="nowrap"><strong>{formatRupiah(Number(tx.amount))}</strong></td>
                     {canApprove && (
                       <td className="nowrap">
-                        <ApprovalActions id={Number(tx.id)} description={String(tx.description)} />
+                        <ApprovalActions id={Number(tx.id)} />
                       </td>
                     )}
                   </tr>
@@ -256,8 +207,8 @@ export default async function DashboardPage() {
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </main>
   );
 }

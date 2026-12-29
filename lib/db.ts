@@ -48,7 +48,13 @@ const TABLE_STATEMENTS: readonly string[] = [
   "CREATE TABLE IF NOT EXISTS public_ads (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  ad_group TEXT NOT NULL CHECK(ad_group IN ('program','umkm')),\n  category TEXT NOT NULL DEFAULT 'Umum',\n  title TEXT NOT NULL,\n  subtitle TEXT DEFAULT '',\n  description TEXT NOT NULL,\n  price_label TEXT DEFAULT '',\n  contact_name TEXT DEFAULT '',\n  contact_wa TEXT DEFAULT '',\n  image_url TEXT DEFAULT '',\n  badge_label TEXT DEFAULT '',\n  cta_url TEXT DEFAULT '',\n  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),\n  sort_order INTEGER NOT NULL DEFAULT 1,\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP,\n  updated_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
   "CREATE TABLE IF NOT EXISTS public_ad_comments (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  ad_id INTEGER NOT NULL,\n  author_name TEXT NOT NULL,\n  message TEXT NOT NULL,\n  is_official INTEGER NOT NULL DEFAULT 0,\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP,\n  FOREIGN KEY(ad_id) REFERENCES public_ads(id) ON DELETE CASCADE\n)",
   "CREATE TABLE IF NOT EXISTS public_requests (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  ticket_code TEXT NOT NULL UNIQUE,\n  request_type TEXT NOT NULL CHECK(request_type IN ('layanan','aspirasi')),\n  category TEXT NOT NULL DEFAULT 'Umum',\n  requester_name TEXT NOT NULL,\n  requester_phone TEXT DEFAULT '',\n  subject TEXT NOT NULL,\n  message TEXT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'menunggu' CHECK(status IN ('menunggu','diproses','selesai','ditolak')),\n  admin_reply TEXT DEFAULT '',\n  handled_by INTEGER,\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP,\n  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,\n  FOREIGN KEY(handled_by) REFERENCES users(id)\n)",
-  "CREATE TABLE IF NOT EXISTS public_settings (\n  id INTEGER PRIMARY KEY CHECK(id=1),\n  portal_title TEXT NOT NULL DEFAULT 'MASJID ASMAUL HUSNA',\n  portal_subtitle TEXT DEFAULT 'Portal Warga & Informasi Resmi Masjid',\n  show_kas_public INTEGER NOT NULL DEFAULT 1,\n  allow_umkm_submit INTEGER NOT NULL DEFAULT 1,\n  allow_service_submit INTEGER NOT NULL DEFAULT 1,\n  allow_comments INTEGER NOT NULL DEFAULT 1,\n  prayer_city TEXT DEFAULT 'Subang, Jawa Barat',\n  subuh TEXT DEFAULT '04:22',\n  dzuhur TEXT DEFAULT '11:55',\n  ashar TEXT DEFAULT '15:18',\n  maghrib TEXT DEFAULT '18:04',\n  isya TEXT DEFAULT '19:19',\n  khatib_jumat TEXT DEFAULT 'Ustadz H. Ahmad Fauzi, Lc.',\n  imam_jumat TEXT DEFAULT 'Ustadz Abdul Rojak',\n  infaq_bank TEXT DEFAULT 'Bank Syariah Indonesia (BSI)',\n  infaq_rekening TEXT DEFAULT '7123456789',\n  infaq_atas_nama TEXT DEFAULT 'BKM Masjid Asmaul Husna',\n  qris_url TEXT DEFAULT '',\n  updated_at TEXT DEFAULT CURRENT_TIMESTAMP\n)"
+  "CREATE TABLE IF NOT EXISTS public_settings (\n  id INTEGER PRIMARY KEY CHECK(id=1),\n  portal_title TEXT NOT NULL DEFAULT 'MASJID ASMAUL HUSNA',\n  portal_subtitle TEXT DEFAULT 'Portal Warga & Informasi Resmi Masjid',\n  show_kas_public INTEGER NOT NULL DEFAULT 1,\n  allow_umkm_submit INTEGER NOT NULL DEFAULT 1,\n  allow_service_submit INTEGER NOT NULL DEFAULT 1,\n  allow_comments INTEGER NOT NULL DEFAULT 1,\n  prayer_city TEXT DEFAULT 'Subang, Jawa Barat',\n  subuh TEXT DEFAULT '04:22',\n  dzuhur TEXT DEFAULT '11:55',\n  ashar TEXT DEFAULT '15:18',\n  maghrib TEXT DEFAULT '18:04',\n  isya TEXT DEFAULT '19:19',\n  khatib_jumat TEXT DEFAULT 'Ustadz H. Ahmad Fauzi, Lc.',\n  imam_jumat TEXT DEFAULT 'Ustadz Abdul Rojak',\n  infaq_bank TEXT DEFAULT 'Bank Syariah Indonesia (BSI)',\n  infaq_rekening TEXT DEFAULT '7123456789',\n  infaq_atas_nama TEXT DEFAULT 'BKM Masjid Asmaul Husna',\n  qris_url TEXT DEFAULT '',\n  updated_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
+  "CREATE TABLE IF NOT EXISTS prayer_cache (\n  date_str TEXT PRIMARY KEY,\n  city_id TEXT NOT NULL DEFAULT '1217',\n  city_name TEXT NOT NULL DEFAULT 'Kab. Subang',\n  imsak TEXT DEFAULT '04:12',\n  subuh TEXT NOT NULL DEFAULT '04:22',\n  terbit TEXT DEFAULT '05:40',\n  dhuha TEXT DEFAULT '06:08',\n  dzuhur TEXT NOT NULL DEFAULT '11:55',\n  ashar TEXT NOT NULL DEFAULT '15:18',\n  maghrib TEXT NOT NULL DEFAULT '18:04',\n  isya TEXT NOT NULL DEFAULT '19:19',\n  source TEXT DEFAULT 'kemenag',\n  updated_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
+  "CREATE TABLE IF NOT EXISTS friday_schedules (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  friday_date TEXT NOT NULL,\n  khatib TEXT NOT NULL,\n  imam TEXT DEFAULT '',\n  muadzin TEXT DEFAULT '',\n  bilal TEXT DEFAULT '',\n  theme TEXT DEFAULT '',\n  notes TEXT DEFAULT '',\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
+  "CREATE TABLE IF NOT EXISTS kajian_rutin (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  title TEXT NOT NULL,\n  ustadz TEXT NOT NULL,\n  day_of_week TEXT NOT NULL DEFAULT 'Ahad',\n  time_label TEXT NOT NULL DEFAULT 'Ba''da Subuh',\n  location TEXT DEFAULT 'Ruang Utama Masjid',\n  audience TEXT DEFAULT 'Umum',\n  description TEXT DEFAULT '',\n  auto_post_ig INTEGER NOT NULL DEFAULT 1,\n  is_active INTEGER NOT NULL DEFAULT 1,\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
+  "CREATE TABLE IF NOT EXISTS irma_members (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  full_name TEXT NOT NULL,\n  position TEXT NOT NULL,\n  bidang TEXT DEFAULT '',\n  phone TEXT DEFAULT '',\n  instagram TEXT DEFAULT '',\n  photo_url TEXT DEFAULT '',\n  sort_order INTEGER NOT NULL DEFAULT 1,\n  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
+  "CREATE TABLE IF NOT EXISTS irma_programs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  title TEXT NOT NULL,\n  schedule_label TEXT DEFAULT '',\n  category TEXT DEFAULT 'Kegiatan Pemuda',\n  description TEXT DEFAULT '',\n  status TEXT NOT NULL DEFAULT 'ongoing' CHECK(status IN ('planned','ongoing','completed','cancelled')),\n  sort_order INTEGER NOT NULL DEFAULT 1,\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
+  "CREATE TABLE IF NOT EXISTS ig_post_logs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  post_type TEXT NOT NULL CHECK(post_type IN ('sholat','kajian','program','umkm')),\n  ref_id INTEGER,\n  target_date TEXT DEFAULT '',\n  design_day INTEGER DEFAULT 1,\n  image_url TEXT DEFAULT '',\n  caption TEXT DEFAULT '',\n  status TEXT NOT NULL DEFAULT 'manual' CHECK(status IN ('published','failed','skipped','manual')),\n  ig_media_id TEXT DEFAULT '',\n  error_message TEXT DEFAULT '',\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)"
 ];
 
 const UPGRADE_ALTERS: readonly string[] = [
@@ -63,6 +69,27 @@ const UPGRADE_ALTERS: readonly string[] = [
   "ALTER TABLE transactions ADD COLUMN updated_at TEXT DEFAULT CURRENT_TIMESTAMP",
   "ALTER TABLE programs ADD COLUMN budget_plan REAL DEFAULT 0",
   "ALTER TABLE documents ADD COLUMN visibility TEXT DEFAULT 'internal'",
+  "ALTER TABLE committee_members ADD COLUMN photo_url TEXT DEFAULT ''",
+  "ALTER TABLE committee_members ADD COLUMN bidang TEXT DEFAULT ''",
+  "ALTER TABLE committee_members ADD COLUMN sort_order INTEGER DEFAULT 1",
+  "ALTER TABLE committee_members ADD COLUMN is_public INTEGER DEFAULT 1",
+  "ALTER TABLE public_ads ADD COLUMN is_jumat_berkah INTEGER DEFAULT 0",
+  "ALTER TABLE public_ads ADD COLUMN jb_target_porsi INTEGER DEFAULT 0",
+  "ALTER TABLE public_ads ADD COLUMN jb_terkumpul_porsi INTEGER DEFAULT 0",
+  "ALTER TABLE public_ads ADD COLUMN auto_post_ig INTEGER DEFAULT 1",
+  "ALTER TABLE public_settings ADD COLUMN prayer_city_id TEXT DEFAULT '1217'",
+  "ALTER TABLE public_settings ADD COLUMN prayer_lat REAL DEFAULT -6.5715",
+  "ALTER TABLE public_settings ADD COLUMN prayer_lng REAL DEFAULT 107.7587",
+  "ALTER TABLE public_settings ADD COLUMN prayer_offset_min INTEGER DEFAULT 0",
+  "ALTER TABLE public_settings ADD COLUMN ig_handle TEXT DEFAULT '@masjidasmaulhusna'",
+  "ALTER TABLE public_settings ADD COLUMN ig_auto_sholat INTEGER DEFAULT 1",
+  "ALTER TABLE public_settings ADD COLUMN ig_auto_kajian INTEGER DEFAULT 1",
+  "ALTER TABLE public_settings ADD COLUMN ig_auto_program INTEGER DEFAULT 1",
+  "ALTER TABLE public_settings ADD COLUMN ig_auto_umkm INTEGER DEFAULT 1",
+  "ALTER TABLE public_settings ADD COLUMN irma_name TEXT DEFAULT 'IRMA ASMAUL HUSNA'",
+  "ALTER TABLE public_settings ADD COLUMN irma_tagline TEXT DEFAULT 'Ikatan Remaja Masjid Asmaul Husna'",
+  "ALTER TABLE public_settings ADD COLUMN irma_instagram_url TEXT DEFAULT ''",
+  "ALTER TABLE public_settings ADD COLUMN irma_whatsapp_url TEXT DEFAULT ''",
 ];
 
 const INDEX_AND_SEED_STATEMENTS: readonly string[] = [
@@ -79,88 +106,133 @@ const INDEX_AND_SEED_STATEMENTS: readonly string[] = [
   "CREATE INDEX IF NOT EXISTS idx_public_comments_ad ON public_ad_comments(ad_id)",
   "CREATE INDEX IF NOT EXISTS idx_public_requests_ticket ON public_requests(ticket_code)",
   "CREATE INDEX IF NOT EXISTS idx_public_requests_status ON public_requests(status)",
-  "INSERT OR IGNORE INTO public_settings(id, portal_title) VALUES (1, 'MASJID ASMAUL HUSNA')"
+  "INSERT OR IGNORE INTO public_settings(id, portal_title) VALUES (1, 'MASJID ASMAUL HUSNA')",
+  "CREATE INDEX IF NOT EXISTS idx_friday_date ON friday_schedules(friday_date)",
+  "CREATE INDEX IF NOT EXISTS idx_kajian_active ON kajian_rutin(is_active, day_of_week)",
+  "CREATE INDEX IF NOT EXISTS idx_irma_members_order ON irma_members(status, sort_order)",
+  "CREATE INDEX IF NOT EXISTS idx_ig_logs_type_date ON ig_post_logs(post_type, target_date)"
 ];
 
-const DEFAULT_ADS: readonly [string, string, string, string, string, string, string, string, string, number][] = [
+const DEFAULT_ADS: readonly [string, string, string, string, string, string, string, string, string, number, number, number, number][] = [
   [
     'program',
-    'Kajian Rutin',
-    'Kajian Subuh & Ahad Pagi',
-    'Setiap Ahad • 05.30 – 07.00 WIB',
-    'Kajian tafsir, fikih harian, dan sarapan bersama jamaah di Ruang Utama Masjid Asmaul Husna. Terbuka untuk umum, bapak-bapak, ibu-ibu, dan remaja.',
-    'Gratis • Terbuka Umum',
-    'Bidang Imarah BKM',
+    'Jumat Berkah',
+    'Program Jumat Berkah Berbagi Porsi',
+    "Setiap Hari Jumat • Ba'da Sholat Jumat",
+    'Mari ikut berbagi nasi kotak & snack untuk jamaah dan warga sekitar Masjid Asmaul Husna. Warga dapat berdonasi melalui rekening/QRIS BKM atau menitipkan makanan langsung ke panitia.',
+    'Target 120 Porsi',
+    'Panitia Jumat Berkah',
     '',
-    'PROGRAM UNGGULAN',
+    'JUMAT BERKAH',
     1,
+    1,
+    120,
+    85,
   ],
   [
     'program',
-    'Kemakmuran',
-    'Wakaf & Renovasi Tempat Wudhu',
-    'Program Jariyah Masjid Asmaul Husna',
-    'Mari bersama mendukung pemeliharaan dan perluasan area wudhu agar jamaah semakin nyaman beribadah. Penyaluran resmi melalui rekening & QRIS BKM.',
-    'Infaq Terbaik',
-    'Panitia Pembangunan',
+    'PHBI & Syiar',
+    'Peringatan Hari Besar Islam & Tabligh Akbar',
+    'Agenda Syiar Masjid Asmaul Husna',
+    'Rangkaian kegiatan syiar Islam, tausiyah, doa bersama, dan santunan sosial warga sekitar masjid. Terbuka untuk seluruh jamaah bapak-bapak, ibu-ibu, dan remaja.',
+    'Terbuka Umum',
+    'Bidang Imarah & PHBI',
     '',
-    'JARIYAH',
+    'PHBI & SYIAR',
     2,
+    0,
+    0,
+    0,
   ],
   [
     'program',
-    'Sosial & Yatim',
-    'Santunan Yatim & Dhuafa Bulanan',
-    'Penyaluran Pekanan & Akhir Bulan',
-    'Program kepedulian sosial BKM untuk anak yatim dan keluarga dhuafa di lingkungan sekitar masjid. Warga dapat berdonasi maupun mengusulkan penerima melalui Layanan Masjid.',
-    'Donasi Sosial',
+    'Bantu Warga',
+    'Santunan Yatim, Dhuafa & Wakaf Masjid',
+    'Penyaluran Sosial Pekanan & Bulanan',
+    'Program kepedulian sosial BKM untuk anak yatim, keluarga dhuafa, serta pemeliharaan fasilitas ibadah Masjid Asmaul Husna.',
+    'Infaq Terbaik',
     'Bidang Sosial BKM',
     '',
-    'SOSIAL',
+    'BANTU WARGA',
     3,
+    0,
+    0,
+    0,
   ],
   [
     'umkm',
     'Kuliner',
     'Katering Nasi Box & Aqiqah Berkah',
-    'Dapur Ibu Hj. Siti • Blok B',
-    'Menerima pesanan nasi box pengajian, syukuran, aqiqah, dan snack rapat jamaah. Halal, higienis, dan bisa diantar langsung ke masjid.',
+    'Dapur Ibu Hj. Siti • Warga SGC',
+    'Menerima pesanan nasi box pengajian, Jumat Berkah, syukuran, dan aqiqah. Halal, higienis, dan bisa diantar langsung ke masjid.',
     'Mulai Rp 22.000',
     'Ibu Siti',
     '6281200001111',
-    'UMKM WARGA',
+    'UMKM WARGA SGC',
     1,
+    0,
+    0,
+    0,
   ],
   [
     'umkm',
     'Jasa & Teknik',
-    'Servis AC, Kipas & Elektronik Rumah',
-    'Teknisi Pak Hendra • Jamaah RT 04',
-    'Cuci AC, isi freon, perbaikan mesin cuci, dan instalasi listrik rumah tangga. Khusus jamaah sekitar masjid tersedia harga bersahabat.',
+    'Servis AC, Kipas & Listrik Rumah',
+    'Teknisi Pak Hendra • Warga SGC',
+    'Cuci AC, isi freon, perbaikan mesin cuci, dan instalasi listrik rumah tangga. Khusus jamaah sekitar masjid harga bersahabat.',
     'Cuci AC Rp 65.000',
     'Pak Hendra',
     '6281200002222',
-    'JASA WARGA',
+    'JASA WARGA SGC',
     2,
+    0,
+    0,
+    0,
   ],
   [
     'umkm',
     'Produk Muslim',
     'Madu Hutan Asli & Kurma Pilihan',
     'Toko Barokah • Sebelah Masjid',
-    'Tersedia madu hutan murni, kurma Sukari & Ajwa, habbatussauda, serta perlengkapan ibadah (sarung, peci, mukena). Bisa pesan lewat WA atau ambil sepulang sholat.',
+    'Tersedia madu hutan murni, kurma Sukari & Ajwa, habbatussauda, serta perlengkapan ibadah. Bisa pesan lewat WA atau ambil sepulang sholat.',
     'Mulai Rp 45.000',
     'Bang Fauzi',
     '6281200003333',
-    'HALAL MART',
+    'HALAL MART SGC',
     3,
+    0,
+    0,
+    0,
   ],
 ];
 
-/**
- * Otomatis membuat 22 tabel + upgrade kolom v1/v2 + indeks + contoh iklan awal
- * saat pertama kali diakses — tidak perlu terminal lokal.
- */
+const DEFAULT_KAJIAN: readonly [string, string, string, string, string, string, string][] = [
+  ['Kajian Subuh & Tafsir Pekanan', 'Ustadz H. Ahmad Fauzi, Lc.', 'Ahad', '05:30 - 06:45 WIB', 'Ruang Utama Masjid', 'Umum', "Kajian tafsir Al-Qur'an & sarapan bersama jamaah."],
+  ['Ngaji Fikih Ibadah & Tahsin', 'Ustadz Abdul Rojak', 'Rabu', "Ba'da Maghrib - Isya", 'Ruang Utama Masjid', 'Bapak-Bapak & Pemuda', "Perbaikan bacaan Al-Qur'an dan fikih sholat harian."],
+  ['Pengajian Majelis Taklim Ibu-Ibu', 'Ustadzah Hj. Aminah', 'Jumat', '15:30 - 17:00 WIB', 'Aula Masjid Asmaul Husna', 'Ibu-Ibu Jamaah', 'Kajian akhlak keluarga dan doa bersama.'],
+];
+
+const DEFAULT_IRMA_PROGRAMS: readonly [string, string, string, string, number][] = [
+  ['Nongkrong Ngaji & Kajian Pemuda', "Sabtu Malam • Ba'da Isya", 'Kajian Pemuda', "Diskusi santai seputar akhlak, Al-Qur'an, dan kehidupan remaja muslim.", 1],
+  ['Tim Media & Dokumentasi Masjid', 'Setiap Pekan', 'Media & Syiar', 'Pengelolaan dokumentasi kajian, PHBI, poster IG, dan live streaming masjid.', 2],
+  ['Aksi Sosial & Relawan Jumat Berkah', 'Setiap Jumat', 'Sosial', 'Membantu distribusi paket Jumat Berkah, santunan yatim, dan kepanitiaan PHBI.', 3],
+  ['Olahraga & Kebersamaan Remaja', 'Ahad Pagi', 'Olahraga', 'Futsal / badminton bareng pemuda sekitar masjid untuk mempererat ukhuwah.', 4],
+];
+
+const DEFAULT_IRMA_MEMBERS: readonly [string, string, string, number][] = [
+  ['Rizky Pratama', 'Ketua IRMA', 'Koordinasi Umum', 1],
+  ['Nadia Putri Azzahra', 'Sekretaris IRMA', 'Administrasi & Jadwal', 2],
+  ['Fajar Ramadhan', 'Bendahara IRMA', 'Kas Kegiatan Pemuda', 3],
+  ['Dimas Saputra', 'Koordinator Media & Syiar', 'Desain & Instagram', 4],
+];
+
+const DEFAULT_BKM_MEMBERS: readonly [string, string, string, number][] = [
+  ['H. Ahmad Hidayat', 'Ketua BKM', 'Pimpinan Umum', 1],
+  ['Ustadz H. Syarifuddin', 'Sekretaris BKM', 'Administrasi & Jadwal', 2],
+  ['H. Bambang Sutrisno', 'Bendahara BKM', 'Keuangan & Kas Masjid', 3],
+  ['Ustadz Abdul Rojak', 'Koordinator Imarah & PHBI', 'Ibadah & Kajian', 4],
+];
+
 export async function ensureDb(): Promise<void> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
@@ -179,16 +251,76 @@ export async function ensureDb(): Promise<void> {
       await conn.execute(sql);
     }
 
-    // Seed contoh 3 Program Masjid + 3 UMKM Warga hanya jika tabel public_ads masih kosong
-    const adCount = await conn.execute('SELECT COUNT(*) AS total FROM public_ads');
+    const [adCount, kajianCount, irmaProgCount, irmaMemCount, bkmMemCount, friCount] = await Promise.all([
+      conn.execute('SELECT COUNT(*) AS total FROM public_ads'),
+      conn.execute('SELECT COUNT(*) AS total FROM kajian_rutin'),
+      conn.execute('SELECT COUNT(*) AS total FROM irma_programs'),
+      conn.execute('SELECT COUNT(*) AS total FROM irma_members'),
+      conn.execute('SELECT COUNT(*) AS total FROM committee_members'),
+      conn.execute('SELECT COUNT(*) AS total FROM friday_schedules'),
+    ]);
+
     if (Number(adCount.rows[0]?.total ?? 0) === 0) {
       for (const item of DEFAULT_ADS) {
         await conn.execute({
-          sql: `INSERT INTO public_ads(ad_group, category, title, subtitle, description, price_label, contact_name, contact_wa, badge_label, status, sort_order)
-                VALUES(?,?,?,?,?,?,?,?,?,'approved',?)`,
+          sql: `INSERT INTO public_ads(ad_group, category, title, subtitle, description, price_label, contact_name, contact_wa, badge_label, status, sort_order, is_jumat_berkah, jb_target_porsi, jb_terkumpul_porsi, auto_post_ig)
+                VALUES(?,?,?,?,?,?,?,?,?,'approved',?,?,?,?,1)`,
           args: [...item],
         });
       }
+    }
+
+    if (Number(kajianCount.rows[0]?.total ?? 0) === 0) {
+      for (const k of DEFAULT_KAJIAN) {
+        await conn.execute({
+          sql: `INSERT INTO kajian_rutin(title, ustadz, day_of_week, time_label, location, audience, description, auto_post_ig, is_active)
+                VALUES(?,?,?,?,?,?,?,1,1)`,
+          args: [...k],
+        });
+      }
+    }
+
+    if (Number(irmaProgCount.rows[0]?.total ?? 0) === 0) {
+      for (const p of DEFAULT_IRMA_PROGRAMS) {
+        await conn.execute({
+          sql: `INSERT INTO irma_programs(title, schedule_label, category, description, status, sort_order)
+                VALUES(?,?,?,?,'ongoing',?)`,
+          args: [...p],
+        });
+      }
+    }
+
+    if (Number(irmaMemCount.rows[0]?.total ?? 0) === 0) {
+      for (const m of DEFAULT_IRMA_MEMBERS) {
+        await conn.execute({
+          sql: `INSERT INTO irma_members(full_name, position, bidang, sort_order, status)
+                VALUES(?,?,?,?,'active')`,
+          args: [...m],
+        });
+      }
+    }
+
+    if (Number(bkmMemCount.rows[0]?.total ?? 0) === 0) {
+      for (const m of DEFAULT_BKM_MEMBERS) {
+        await conn.execute({
+          sql: `INSERT INTO committee_members(full_name, position, bidang, sort_order, status, is_public)
+                VALUES(?,?,?,?,'active',1)`,
+          args: [...m],
+        });
+      }
+    }
+
+    if (Number(friCount.rows[0]?.total ?? 0) === 0) {
+      const now = new Date();
+      const day = now.getDay();
+      const add = (5 - day + 7) % 7;
+      const nextFri = new Date(now.getTime() + add * 86400000);
+      const ymd = nextFri.toISOString().slice(0, 10);
+      await conn.execute({
+        sql: `INSERT INTO friday_schedules(friday_date, khatib, imam, muadzin, bilal, theme)
+              VALUES(?,?,?,?,?,?)`,
+        args: [ymd, 'Ustadz H. Ahmad Fauzi, Lc.', 'Ustadz Abdul Rojak', 'Bpk. Ridwan', 'Bpk. Mulyana', 'Menjaga Ukhuwah & Keberkahan Rezeki'],
+      });
     }
   })().catch((err) => {
     initPromise = null;

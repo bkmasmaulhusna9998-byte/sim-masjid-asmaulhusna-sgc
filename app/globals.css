@@ -876,3 +876,179 @@ tbody tr:hover { background: #f9fcfa; }
   .pub-container { padding: 14px 12px 24px; gap: 20px; }
   .pub-sec-title { font-size: 18px; }
 }
+
+/* ==================== v2.3: GAYA B BELAKANG AWAN (TANPA KOTAK) ==================== */
+.cloud-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px 16px;
+  align-items: start;
+}
+.cloud-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+}
+.cloud-stage {
+  width: 178px;
+  max-width: 100%;
+  transition: transform 0.22s ease;
+}
+.cloud-person:hover .cloud-stage {
+  transform: translateY(-4px) scale(1.02);
+}
+.cloud-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 12px 22px rgba(14, 38, 24, 0.14));
+}
+.cloud-meta {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.cloud-role {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #1C432A;
+  color: #F3E5BE;
+  border: 1px solid rgba(195, 171, 116, 0.55);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+.cloud-person.on-dark .cloud-role {
+  background: linear-gradient(135deg, #E8D29B 0%, #C3AB74 100%);
+  color: #0E2618;
+  border-color: #FAF5EB;
+}
+.cloud-name {
+  margin: 4px 0 0;
+  font-family: Manrope, sans-serif;
+  font-weight: 800;
+  font-size: 15px;
+  color: #122E1D;
+  line-height: 1.25;
+}
+.cloud-person.on-dark .cloud-name {
+  color: #FAF5EB;
+}
+.cloud-bidang {
+  margin: 0;
+  font-size: 11.5px;
+  color: #5E6B62;
+  font-weight: 600;
+}
+.cloud-person.on-dark .cloud-bidang {
+  color: #D7CEBA;
+}
+.cloud-ig {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #8A6E2F;
+}
+.cloud-person.on-dark .cloud-ig {
+  color: #E8D29B;
+}
+
+/* ==================== v2.3: IRMA & KAJIAN & JUMAT BERKAH ==================== */
+.irma-banner {
+  background: linear-gradient(135deg, #0E2618 0%, #1C432A 58%, #285639 100%);
+  color: #FAF5EB;
+  border-radius: 28px;
+  padding: 24px 24px 28px;
+  border: 1px solid rgba(232, 210, 155, 0.35);
+  box-shadow: 0 16px 36px rgba(14, 38, 24, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.irma-prog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.irma-prog-card {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(232, 210, 155, 0.25);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+.kajian-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.kajian-card {
+  background: #ffffff;
+  border: 1px solid #E3DAC8;
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.jb-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(28, 67, 42, 0.12);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.jb-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1C432A 0%, #C3AB74 100%);
+}
+
+/* Mobile Bottom Nav untuk Panel Internal 5 Menu */
+.dash-mobile-nav {
+  display: none;
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 48;
+  background: #0E2618;
+  border: 1px solid rgba(232, 210, 155, 0.42);
+  border-radius: 999px;
+  padding: 5px 6px;
+  justify-content: space-around;
+  align-items: center;
+  box-shadow: 0 12px 30px rgba(14, 38, 24, 0.35);
+}
+.dash-mobile-nav a {
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #DCE5DE;
+  white-space: nowrap;
+}
+.dash-mobile-nav a.active {
+  background: linear-gradient(135deg, #E8D29B 0%, #C3AB74 100%);
+  color: #0E2618;
+}
+
+@media (max-width: 960px) {
+  .cloud-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kajian-grid { grid-template-columns: 1fr; }
+  .irma-prog-grid { grid-template-columns: 1fr; }
+  .dash-mobile-nav { display: flex; }
+  .content { padding-bottom: 84px; }
+}
+@media (max-width: 520px) {
+  .cloud-stage { width: 146px; }
+  .cloud-name { font-size: 13.5px; }
+}

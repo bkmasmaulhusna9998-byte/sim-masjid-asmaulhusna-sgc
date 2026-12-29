@@ -1,25 +1,23 @@
-# MASJID ASMAUL HUSNA — Portal Warga & SIM BKM v2.1 (Turso + Vercel)
+# MASJID ASMAUL HUSNA — Portal Warga, IRMA, Auto-Post IG & SIM BKM v2.3
 
-Aplikasi terpadu **Website Publik Warga ("MASJID ASMAUL HUSNA")** dan **Panel Internal SIM BKM** berbasis **Next.js 15, React 19, TypeScript, Turso libSQL, dan Vercel** — 100% bisa dipasang langsung dari browser tanpa terminal lokal.
+Sistem terpadu **Website Resmi Warga (`MASJID ASMAUL HUSNA`)** dan **Panel Internal BKM 5-Menu Ringkas** berbasis **Next.js 15, React 19, TypeScript, Turso libSQL, dan Vercel**.
 
-## Arsitektur Terpisah (Publik vs Internal)
-1. **Portal Publik Warga (`/` — Tanpa Login, Akses Terbatas & Aman):**
-   - **Logo resmi BKM ASMAUL HUSNA** (`/logo-bkm.png`) & palet warna Hijau Zamrud (`#1C432A`), Emas Sampanye (`#C3AB74`), dan Krem Gading (`#FAF5EB`).
-   - **Section 1 (Paling Atas):** **Iklan Program Masjid** — 3 poster sejajar (ukuran poster dibagi 3) + detail & komentar warga.
-   - **Section 2:** **Jadwal Sholat Harian** + countdown WIB + Info Khatib & Imam Jumat.
-   - **Section 3:** **Iklan UMKM & Usaha Warga** — 3 poster sejajar proporsi identik + filter kategori + tombol WA + komentar warga.
-   - **Section 4 (Terpisah di Bawahnya):** **Transparansi Kas & Infaq Masjid** — hanya ringkasan transaksi `approved` & saldo akun kas + grafik 6 bulan + rekening/QRIS infaq (bisa disembunyikan/ditampilkan lewat sakelar di Panel Internal).
-   - **Section 5:** **Permintaan Umum Terbatas** — Ajukan Iklan UMKM (wajib moderasi), Layanan Masjid bertiket (`REQ-YYYY-XXXX`), Aspirasi Privat, dan Cek Status Tiket (tanpa membocorkan data warga lain).
-2. **Panel Internal SIM BKM (`/dashboard/...` — Terkunci JWT HttpOnly Cookie + bcrypt + RBAC 8 Peran):**
-   - **Portal Publik & Moderasi (`/dashboard/publik`):** kelola poster Program Masjid, setujui/tolak Iklan UMKM, hapus komentar, balas Tiket Layanan, atur jadwal sholat, QRIS infaq, dan sakelar kontrol publik.
-   - **Seluruh fitur SIM BKM v2.0:** 22 tabel auto-migrate Turso, Akun Kas & Transaksi (workflow persetujuan Ketua), Laporan Keuangan Excel 3-sheet & PDF A4, 13 modul organisasi/kesekretariatan, Pengguna RBAC, Audit Aktivitas, dan Backup JSON/SQL.
+## Fitur Utama v2.3
+1. **Panel Internal 5 Menu Ringkas (Bebas Scroll di PC & 5 Ikon Bawah di HP):**
+   - **Beranda:** saldo kas terverifikasi, antrean persetujuan Ketua, jadwal sholat online, petugas Jumat terdekat, antrean UMKM, dan status Auto-Post IG.
+   - **Ibadah & Program:** Jadwal Sholat Online Kemenag RI (Subang & 18 kota), Jadwal Petugas Jumat, Kajian Rutin, Program Masjid/PHBI + **Program Jumat Berkah** (progres porsi pekanan), dan **Studio Auto-Post Instagram (30 Desain)**.
+   - **Keuangan & Sosial:** Transaksi Kas + persetujuan Ketua, Kantong/Akun Kas, Laporan Excel 3-sheet & PDF A4, Rekening & QRIS Infaq (+ sakelar ON/OFF kas publik), serta **Bantu Warga** (santunan & zakat).
+   - **UMKM Warga:** Moderasi 3 poster UMKM Warga SGC, promosi 1-klik ke IG Story, dan moderasi komentar warga.
+   - **IRMA & Pengurus:** Menu khusus **IRMA (Remaja Masjid)** lengkap pengurus + program + link Instagram & Grup WA IRMA, susunan **Pengurus BKM** bergaya **Gaya B — Belakang Awan (tanpa frame kotak)**, Inventaris Barang, Notulen & Dokumen, serta Profil & Akun 4 Peran (*Ketua BKM, Bendahara, Sekretaris, Operator/Media*).
+2. **Jadwal Sholat Online Kemenag RI + Cache Turso:**
+   - Otomatis mengambil jadwal resmi Kemenag RI (cadangan Aladhan Method 20) dengan cache di Turso agar cepat dan tahan gangguan.
+3. **Auto-Post Instagram Story (30 Desain Bergantian Tiap Hari):**
+   - Cron otomatis berjalan di Vercel setiap malam pukul **22:30 WIB** (`30 15 * * *` UTC) — sebelum pukul 23:00 WIB — menerbitkan IG Story **Jadwal Sholat besok (H+1)** dengan **30 desain berbeda** yang otomatis berulang di bulan berikutnya, ditambah Story **Ngaji Rutinan**, **Program Masjid**, dan **Bantu UMKM SGC**.
+   - **Kas Masjid dikecualikan permanen** dari Instagram (hanya tampil di website).
+   - Mendukung **auto-publish langsung via Instagram Graph API** (isi `IG_USER_ID` & `IG_ACCESS_TOKEN` di Vercel Environment Variables) maupun **unduh PNG 1080×1920 1-klik** langsung dari Studio IG.
 
-## Cara Pasang di GitHub + Vercel (Tanpa Lokal / Terminal)
-1. Ekstrak `BKM_ASMAULHUSNA_v2.1_Turso_Vercel.zip` — pastikan semua isi (`package.json`, `app/`, `components/`, `lib/`, `db/`, `public/`, `scripts/`) diunggah langsung ke **halaman utama (root)** repositori GitHub (jangan dibungkus subfolder).
-2. Pastikan 4 Environment Variables di Vercel sudah terisi:
-   - `TURSO_DATABASE_URL`
-   - `TURSO_AUTH_TOKEN`
-   - `AUTH_SECRET` (acak minimal 32 karakter)
-   - `APP_URL` (contoh: `https://sim-masjid-asmaulhusna-sgc.vercel.app`)
-3. Klik **Redeploy** di Vercel → tunggu build (~45–60 detik) → klik **Visit**.
-4. Website publik **MASJID ASMAUL HUSNA** langsung tampil! Untuk membuat akun **Super Admin** pertama (jika belum ada), klik tombol **`⚙ Aktivasi Admin`** di pojok kanan atas (`/setup`).
+## Cara Deploy di GitHub + Vercel
+1. Ekstrak `BKM_ASMAULHUSNA_v2.3_Turso_Vercel.zip` dan unggah seluruh isinya langsung ke halaman depan (root) repositori GitHub Anda.
+2. Pastikan 4 variabel wajib di Vercel terisi: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `AUTH_SECRET`, `APP_URL`.
+3. Opsional untuk Auto-Publish IG otomatis: tambahkan `IG_USER_ID`, `IG_ACCESS_TOKEN`, dan `CRON_SECRET` di Vercel Environment Variables.
+4. Klik **Redeploy** (matikan Build Cache) → selesai! Database 28 tabel otomatis terbuat/di-upgrade tanpa menghapus data lama.

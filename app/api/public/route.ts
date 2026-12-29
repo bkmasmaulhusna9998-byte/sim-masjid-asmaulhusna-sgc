@@ -1,18 +1,32 @@
 import { NextResponse } from 'next/server';
 import { db, ensureDb } from '@/lib/db';
+import { getOnlinePrayerTimes, getWibDateStr } from '@/lib/prayer';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
     await ensureDb();
+    const todayWib = getWibDateStr(0);
 
-    const [profileRes, settingsRes, userCountRes, adsRes, commentsRes, activitiesRes] = await Promise.all([
+    const [
+      profileRes,
+      settingsRes,
+      userCountRes,
+      adsRes,
+      commentsRes,
+      fridayRes,
+      kajianRes,
+      bkmRes,
+      irmaMemRes,
+      irmaProgRes,
+      prayerTimes,
+    ] = await Promise.all([
       db.execute('SELECT name, address, village, district, regency, province, phone, vision FROM mosque_profile WHERE id=1'),
       db.execute('SELECT * FROM public_settings WHERE id=1'),
       db.execute('SELECT COUNT(*) AS total FROM users'),
       db.execute(
-        `SELECT id, ad_group, category, title, subtitle, description, price_label, contact_name, contact_wa, image_url, badge_label, cta_url, sort_order, created_at
+        `SELECT id, ad_group, category, title, subtitle, description, price_label, contact_name, contact_wa, image_url, badge_label, cta_url, sort_order, is_jumat_berkah, jb_target_porsi, jb_terkumpul_porsi, created_at
          FROM public_ads
          WHERE status = 'approved'
          ORDER BY sort_order ASC, id DESC`
@@ -25,13 +39,42 @@ export async function GET() {
          ORDER BY c.id ASC
          LIMIT 500`
       ),
+      db.execute({
+        sql: `SELECT id, friday_date, khatib, imam, muadzin, bilal, theme
+              FROM friday_schedules
+              WHERE friday_date >= ?
+              ORDER BY friday_date ASC
+              LIMIT 4`,
+        args: [todayWib],
+      }),
       db.execute(
-        `SELECT id, title, activity_date, location, status
-         FROM activities
-         WHERE activity_date >= date('now') AND status != 'cancelled'
-         ORDER BY activity_date ASC
-         LIMIT 6`
+        `SELECT id, title, ustadz, day_of_week, time_label, location, audience, description
+         FROM kajian_rutin
+         WHERE is_active = 1
+         ORDER BY id ASC`
       ),
+      db.execute(
+        `SELECT id, full_name, position, bidang, photo_url, sort_order
+         FROM committee_members
+         WHERE status = 'active' AND COALESCE(is_public, 1) = 1
+         ORDER BY COALESCE(sort_order, 99) ASC, id ASC
+         LIMIT 24`
+      ),
+      db.execute(
+        `SELECT id, full_name, position, bidang, instagram, photo_url, sort_order
+         FROM irma_members
+         WHERE status = 'active'
+         ORDER BY sort_order ASC, id ASC
+         LIMIT 24`
+      ),
+      db.execute(
+        `SELECT id, title, schedule_label, category, description, status
+         FROM irma_programs
+         WHERE status != 'cancelled'
+         ORDER BY sort_order ASC, id ASC
+         LIMIT 12`
+      ),
+      getOnlinePrayerTimes({ dateStr: todayWib }),
     ]);
 
     const settings = settingsRes.rows[0] ?? {
@@ -39,20 +82,17 @@ export async function GET() {
       portal_subtitle: 'Portal Warga & Informasi Resmi Masjid',
       show_kas_public: 1,
       allow_umkm_submit: 1,
-      allow_service_submit: 1,
       allow_comments: 1,
-      prayer_city: 'Subang, Jawa Barat',
-      subuh: '04:22',
-      dzuhur: '11:55',
-      ashar: '15:18',
-      maghrib: '18:04',
-      isya: '19:19',
-      khatib_jumat: 'Ustadz H. Ahmad Fauzi, Lc.',
-      imam_jumat: 'Ustadz Abdul Rojak',
+      prayer_city: 'Kab. Subang',
       infaq_bank: 'Bank Syariah Indonesia (BSI)',
       infaq_rekening: '7123456789',
       infaq_atas_nama: 'BKM Masjid Asmaul Husna',
       qris_url: '',
+      ig_handle: '@masjidasmaulhusna',
+      irma_name: 'IRMA ASMAUL HUSNA',
+      irma_tagline: 'Ikatan Remaja Masjid Asmaul Husna',
+      irma_instagram_url: '',
+      irma_whatsapp_url: '',
     };
 
     const showKas = Number(settings.show_kas_public ?? 1) === 1;
@@ -135,14 +175,22 @@ export async function GET() {
       profile: profileRes.rows[0] ?? null,
       settings,
       needsSetup: Number(userCountRes.rows[0]?.total ?? 0) === 0,
+      prayerTimes,
+      fridaySchedules: fridayRes.rows,
+      kajianRutin: kajianRes.rows,
       programAds,
       umkmAds,
       comments: commentsRes.rows,
-      activities: activitiesRes.rows,
+      bkmMembers: bkmRes.rows,
+      irmaMembers: irmaMemRes.rows,
+      irmaPrograms: irmaProgRes.rows,
       kas,
     });
   } catch (err) {
     console.error('Public API GET error:', err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Gagal memuat data portal masjid.' }, { status: 500 });
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Gagal memuat data portal masjid.' },
+      { status: 500 }
+    );
   }
 }

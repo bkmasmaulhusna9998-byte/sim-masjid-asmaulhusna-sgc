@@ -302,3 +302,88 @@ CREATE INDEX IF NOT EXISTS idx_public_requests_ticket ON public_requests(ticket_
 CREATE INDEX IF NOT EXISTS idx_public_requests_status ON public_requests(status);
 
 INSERT OR IGNORE INTO public_settings(id, portal_title) VALUES (1, 'MASJID ASMAUL HUSNA');
+
+CREATE TABLE IF NOT EXISTS prayer_cache (
+  date_str TEXT PRIMARY KEY,
+  city_id TEXT NOT NULL DEFAULT '1217',
+  city_name TEXT NOT NULL DEFAULT 'Kab. Subang',
+  imsak TEXT DEFAULT '04:12',
+  subuh TEXT NOT NULL DEFAULT '04:22',
+  terbit TEXT DEFAULT '05:40',
+  dhuha TEXT DEFAULT '06:08',
+  dzuhur TEXT NOT NULL DEFAULT '11:55',
+  ashar TEXT NOT NULL DEFAULT '15:18',
+  maghrib TEXT NOT NULL DEFAULT '18:04',
+  isya TEXT NOT NULL DEFAULT '19:19',
+  source TEXT DEFAULT 'kemenag',
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS friday_schedules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  friday_date TEXT NOT NULL,
+  khatib TEXT NOT NULL,
+  imam TEXT DEFAULT '',
+  muadzin TEXT DEFAULT '',
+  bilal TEXT DEFAULT '',
+  theme TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS kajian_rutin (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  ustadz TEXT NOT NULL,
+  day_of_week TEXT NOT NULL DEFAULT 'Ahad',
+  time_label TEXT NOT NULL DEFAULT 'Ba''da Subuh',
+  location TEXT DEFAULT 'Ruang Utama Masjid',
+  audience TEXT DEFAULT 'Umum',
+  description TEXT DEFAULT '',
+  auto_post_ig INTEGER NOT NULL DEFAULT 1,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS irma_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  full_name TEXT NOT NULL,
+  position TEXT NOT NULL,
+  bidang TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  instagram TEXT DEFAULT '',
+  photo_url TEXT DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS irma_programs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  schedule_label TEXT DEFAULT '',
+  category TEXT DEFAULT 'Kegiatan Pemuda',
+  description TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'ongoing' CHECK(status IN ('planned','ongoing','completed','cancelled')),
+  sort_order INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ig_post_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_type TEXT NOT NULL CHECK(post_type IN ('sholat','kajian','program','umkm')),
+  ref_id INTEGER,
+  target_date TEXT DEFAULT '',
+  design_day INTEGER DEFAULT 1,
+  image_url TEXT DEFAULT '',
+  caption TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'manual' CHECK(status IN ('published','failed','skipped','manual')),
+  ig_media_id TEXT DEFAULT '',
+  error_message TEXT DEFAULT '',
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_friday_date ON friday_schedules(friday_date);
+CREATE INDEX IF NOT EXISTS idx_kajian_active ON kajian_rutin(is_active, day_of_week);
+CREATE INDEX IF NOT EXISTS idx_irma_members_order ON irma_members(status, sort_order);
+CREATE INDEX IF NOT EXISTS idx_ig_logs_type_date ON ig_post_logs(post_type, target_date);

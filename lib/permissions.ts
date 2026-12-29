@@ -1,36 +1,35 @@
-export const ALL_ROLES = [
+export const ROLES = [
   'super_admin',
   'ketua',
-  'wakil_ketua',
-  'sekretaris',
   'bendahara',
-  'koordinator',
+  'sekretaris',
   'operator',
+  'wakil_ketua',
+  'koordinator',
   'pengawas',
 ] as const;
 
-export type Role = (typeof ALL_ROLES)[number];
+export type Role = (typeof ROLES)[number];
 
 export const ASSIGNABLE_ROLES = [
   'ketua',
-  'wakil_ketua',
-  'sekretaris',
   'bendahara',
-  'koordinator',
+  'sekretaris',
   'operator',
-  'pengawas',
 ] as const;
 
 export const ROLE_LABELS: Record<Role, string> = {
   super_admin: 'Super Admin',
   ketua: 'Ketua BKM',
-  wakil_ketua: 'Wakil Ketua',
-  sekretaris: 'Sekretaris',
   bendahara: 'Bendahara',
-  koordinator: 'Koordinator Bidang',
-  operator: 'Operator',
-  pengawas: 'Pengawas (Read-Only)',
+  sekretaris: 'Sekretaris',
+  operator: 'Operator / Media',
+  wakil_ketua: 'Wakil Ketua',
+  koordinator: 'Koordinator',
+  pengawas: 'Pengawas',
 };
+
+export type ModuleAction = 'read' | 'create' | 'update' | 'remove';
 
 export type ModulePermission = {
   read: readonly Role[];
@@ -39,87 +38,26 @@ export type ModulePermission = {
   remove: readonly Role[];
 };
 
-const ADMINS: readonly Role[] = ['super_admin', 'ketua'];
+const ALL_ROLES: readonly Role[] = [...ROLES];
+const ADMIN_ROLES: readonly Role[] = ['super_admin', 'ketua'];
+const FINANCE_EDIT: readonly Role[] = ['super_admin', 'ketua', 'bendahara'];
+const SEC_EDIT: readonly Role[] = ['super_admin', 'ketua', 'sekretaris', 'operator', 'wakil_ketua'];
+const OPS_EDIT: readonly Role[] = ['super_admin', 'ketua', 'sekretaris', 'bendahara', 'operator', 'wakil_ketua', 'koordinator'];
 
 export const MODULE_PERMISSIONS = {
-  financial_accounts: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'bendahara', 'pengawas'],
-    create: ['super_admin', 'ketua', 'bendahara'],
-    update: ['super_admin', 'ketua', 'bendahara'],
-    remove: ['super_admin', 'ketua'],
-  },
-  transactions: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'bendahara', 'pengawas'],
-    create: ['super_admin', 'ketua', 'bendahara'],
-    update: ['super_admin', 'ketua', 'bendahara'],
-    remove: [],
-  },
-  committee_members: {
-    read: [...ALL_ROLES],
-    create: ['super_admin', 'ketua', 'sekretaris'],
-    update: ['super_admin', 'ketua', 'sekretaris'],
-    remove: [...ADMINS],
-  },
-  programs: {
-    read: [...ALL_ROLES],
-    create: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'koordinator'],
-    update: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'koordinator'],
-    remove: ['super_admin', 'ketua', 'sekretaris'],
-  },
-  activities: {
-    read: [...ALL_ROLES],
-    create: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'koordinator', 'operator'],
-    update: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'koordinator', 'operator'],
-    remove: ['super_admin', 'ketua', 'sekretaris'],
-  },
-  members: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'pengawas'],
-    create: ['super_admin', 'ketua', 'sekretaris'],
-    update: ['super_admin', 'ketua', 'sekretaris'],
-    remove: [...ADMINS],
-  },
-  donors: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'bendahara', 'sekretaris', 'pengawas'],
-    create: ['super_admin', 'ketua', 'bendahara', 'sekretaris'],
-    update: ['super_admin', 'ketua', 'bendahara', 'sekretaris'],
-    remove: [...ADMINS],
-  },
-  social_assistance: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'bendahara', 'koordinator', 'sekretaris', 'pengawas'],
-    create: ['super_admin', 'ketua', 'wakil_ketua', 'bendahara', 'koordinator'],
-    update: ['super_admin', 'ketua', 'wakil_ketua', 'bendahara', 'koordinator'],
-    remove: [...ADMINS],
-  },
-  assets: {
-    read: [...ALL_ROLES],
-    create: ['super_admin', 'ketua', 'sekretaris', 'koordinator', 'operator'],
-    update: ['super_admin', 'ketua', 'sekretaris', 'koordinator', 'operator'],
-    remove: [...ADMINS],
-  },
-  incoming_letters: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'operator', 'pengawas'],
-    create: ['super_admin', 'ketua', 'sekretaris', 'operator'],
-    update: ['super_admin', 'ketua', 'sekretaris', 'operator'],
-    remove: ['super_admin', 'ketua', 'sekretaris'],
-  },
-  outgoing_letters: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'operator', 'pengawas'],
-    create: ['super_admin', 'ketua', 'sekretaris', 'operator'],
-    update: ['super_admin', 'ketua', 'sekretaris', 'operator'],
-    remove: ['super_admin', 'ketua', 'sekretaris'],
-  },
-  meetings: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'koordinator', 'pengawas'],
-    create: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris'],
-    update: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris'],
-    remove: ['super_admin', 'ketua', 'sekretaris'],
-  },
-  documents: {
-    read: ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'bendahara', 'operator', 'pengawas'],
-    create: ['super_admin', 'ketua', 'sekretaris', 'bendahara', 'operator'],
-    update: ['super_admin', 'ketua', 'sekretaris', 'bendahara'],
-    remove: ['super_admin', 'ketua', 'sekretaris'],
-  },
+  financial_accounts: { read: ALL_ROLES, create: FINANCE_EDIT, update: FINANCE_EDIT, remove: ADMIN_ROLES },
+  transactions: { read: ALL_ROLES, create: FINANCE_EDIT, update: FINANCE_EDIT, remove: [] },
+  committee_members: { read: ALL_ROLES, create: SEC_EDIT, update: SEC_EDIT, remove: ADMIN_ROLES },
+  programs: { read: ALL_ROLES, create: OPS_EDIT, update: OPS_EDIT, remove: ADMIN_ROLES },
+  activities: { read: ALL_ROLES, create: OPS_EDIT, update: OPS_EDIT, remove: ADMIN_ROLES },
+  members: { read: ALL_ROLES, create: OPS_EDIT, update: OPS_EDIT, remove: ADMIN_ROLES },
+  donors: { read: ALL_ROLES, create: FINANCE_EDIT, update: FINANCE_EDIT, remove: ADMIN_ROLES },
+  social_assistance: { read: ALL_ROLES, create: OPS_EDIT, update: OPS_EDIT, remove: ADMIN_ROLES },
+  assets: { read: ALL_ROLES, create: OPS_EDIT, update: OPS_EDIT, remove: ADMIN_ROLES },
+  incoming_letters: { read: ALL_ROLES, create: SEC_EDIT, update: SEC_EDIT, remove: ADMIN_ROLES },
+  outgoing_letters: { read: ALL_ROLES, create: SEC_EDIT, update: SEC_EDIT, remove: ADMIN_ROLES },
+  meetings: { read: ALL_ROLES, create: SEC_EDIT, update: SEC_EDIT, remove: ADMIN_ROLES },
+  documents: { read: ALL_ROLES, create: SEC_EDIT, update: SEC_EDIT, remove: ADMIN_ROLES },
 } as const satisfies Record<string, ModulePermission>;
 
 export type ManagedResource = keyof typeof MODULE_PERMISSIONS;
@@ -127,38 +65,41 @@ export type ManagedResource = keyof typeof MODULE_PERMISSIONS;
 export function isAdminRole(role: string): boolean {
   return role === 'super_admin' || role === 'ketua';
 }
+
 export function canApproveTransactions(role: string): boolean {
   return role === 'super_admin' || role === 'ketua';
 }
-export function canAccessReports(role: string): boolean {
-  return ['super_admin', 'ketua', 'wakil_ketua', 'bendahara', 'pengawas'].includes(role);
-}
-export function canAccessAudit(role: string): boolean {
-  return ['super_admin', 'ketua', 'pengawas'].includes(role);
-}
+
 export function canAccessUsers(role: string): boolean {
-  return isAdminRole(role);
+  return role === 'super_admin' || role === 'ketua';
 }
+
+export function canAccessAudit(role: string): boolean {
+  return role === 'super_admin' || role === 'ketua' || role === 'pengawas';
+}
+
 export function canAccessBackup(role: string): boolean {
-  return isAdminRole(role);
+  return role === 'super_admin' || role === 'ketua';
 }
+
 export function canEditProfile(role: string): boolean {
-  return isAdminRole(role);
+  return role === 'super_admin' || role === 'ketua' || role === 'sekretaris';
 }
-export function hasModuleAction(
-  role: string,
-  resource: string,
-  action: keyof ModulePermission
-): boolean {
-  const perm = (MODULE_PERMISSIONS as Record<string, ModulePermission>)[resource];
-  if (!perm) return false;
-  return perm[action].includes(role as Role);
+
+export function canAccessReports(role: string): boolean {
+  return ALL_ROLES.includes(role as Role);
 }
 
 export function canManagePublicPortal(role: string): boolean {
-  return ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'bendahara', 'operator'].includes(role);
+  return ['super_admin', 'ketua', 'wakil_ketua', 'sekretaris', 'bendahara', 'operator', 'koordinator'].includes(role);
 }
 
 export function canEditPublicSettings(role: string): boolean {
   return ['super_admin', 'ketua', 'sekretaris', 'bendahara'].includes(role);
+}
+
+export function hasModuleAction(role: string, resource: string, action: ModuleAction): boolean {
+  const perm = (MODULE_PERMISSIONS as Record<string, ModulePermission>)[resource];
+  if (!perm) return false;
+  return perm[action].includes(role as Role);
 }

@@ -44,6 +44,31 @@ const optSafeUrl = z
   }, 'URL harus diawali http:// atau https://')
   .transform((v) => v ?? '');
 
+const optImageSrc = z
+  .string()
+  .trim()
+  .max(450000, 'Ukuran gambar terlalu besar (maksimal ~300KB).')
+  .optional()
+  .nullable()
+  .refine((v) => {
+    if (!v) return true;
+    if (
+      v.startsWith('data:image/jpeg;base64,') ||
+      v.startsWith('data:image/png;base64,') ||
+      v.startsWith('data:image/webp;base64,')
+    ) {
+      return true;
+    }
+    if (v.startsWith('/')) return true;
+    try {
+      const u = new URL(v);
+      return u.protocol === 'https:' || u.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  }, 'URL gambar tidak valid.')
+  .transform((v) => v ?? '');
+
 const moneyOpt = z.preprocess(
   (v) => (v === '' || v === null || v === undefined ? 0 : Number(v)),
   z.number({ error: 'Nominal harus berupa angka.' }).min(0, 'Nominal tidak boleh negatif.')
@@ -58,6 +83,12 @@ const intOpt = (fallback = 1) =>
   z.preprocess(
     (v) => (v === '' || v === null || v === undefined ? fallback : Number(v)),
     z.number({ error: 'Harus berupa angka.' }).int('Harus bilangan bulat.').min(0, 'Tidak boleh negatif.')
+  );
+
+const signedIntOpt = (fallback = 0) =>
+  z.preprocess(
+    (v) => (v === '' || v === null || v === undefined ? fallback : Number(v)),
+    z.number({ error: 'Harus berupa angka.' }).int('Harus bilangan bulat.').min(-30).max(30)
   );
 
 const boolBit = z.preprocess(
@@ -92,8 +123,12 @@ const transactionsSchema = z.object({
 const committeeMembersSchema = z.object({
   full_name: reqStr('Nama lengkap', 2, 150),
   position: reqStr('Jabatan', 2, 120),
+  bidang: optStr(100),
   phone: optStr(40),
   email: optEmail,
+  photo_url: optImageSrc,
+  sort_order: intOpt(1),
+  is_public: boolBit,
   start_date: optDate,
   end_date: optDate,
   status: z.enum(['active', 'inactive']).default('active'),
@@ -313,31 +348,6 @@ export function firstZodError(err: z.ZodError): string {
   return err.issues[0]?.message ?? 'Data tidak valid.';
 }
 
-const optImageSrc = z
-  .string()
-  .trim()
-  .max(450000, 'Ukuran gambar terlalu besar (maksimal ~300KB).')
-  .optional()
-  .nullable()
-  .refine((v) => {
-    if (!v) return true;
-    if (
-      v.startsWith('data:image/jpeg;base64,') ||
-      v.startsWith('data:image/png;base64,') ||
-      v.startsWith('data:image/webp;base64,')
-    ) {
-      return true;
-    }
-    if (v.startsWith('/')) return true;
-    try {
-      const u = new URL(v);
-      return u.protocol === 'https:' || u.protocol === 'http:';
-    } catch {
-      return false;
-    }
-  }, 'URL gambar tidak valid.')
-  .transform((v) => v ?? '');
-
 export const publicUmkmSubmitSchema = z.object({
   category: reqStr('Kategori UMKM', 2, 60),
   title: reqStr('Judul iklan / usaha', 3, 120),
@@ -379,6 +389,10 @@ export const internalAdSchema = z.object({
   cta_url: optSafeUrl,
   status: z.enum(['pending', 'approved', 'rejected']).default('approved'),
   sort_order: intOpt(1),
+  is_jumat_berkah: boolBit,
+  jb_target_porsi: intOpt(0),
+  jb_terkumpul_porsi: intOpt(0),
+  auto_post_ig: boolBit,
 });
 
 export const publicCommentSchema = z.object({
@@ -387,18 +401,46 @@ export const publicCommentSchema = z.object({
   message: reqStr('Isi komentar', 2, 500),
 });
 
-export const publicRequestSchema = z.object({
-  request_type: z.enum(['layanan', 'aspirasi']),
-  category: reqStr('Kategori', 2, 80),
-  requester_name: reqStr('Nama pemohon', 2, 100),
-  requester_phone: optStr(30),
-  subject: reqStr('Perihal', 3, 150),
-  message: reqStr('Rincian pesan / permintaan', 8, 1500),
+export const fridayScheduleSchema = z.object({
+  friday_date: reqDate('Tanggal Jumat'),
+  khatib: reqStr('Nama Khatib', 2, 140),
+  imam: optStr(140),
+  muadzin: optStr(140),
+  bilal: optStr(140),
+  theme: optStr(200),
+  notes: optStr(500),
 });
 
-export const publicRequestReplySchema = z.object({
-  status: z.enum(['menunggu', 'diproses', 'selesai', 'ditolak']),
-  admin_reply: optStr(1000),
+export const kajianRutinSchema = z.object({
+  title: reqStr('Nama kajian / ngaji', 2, 160),
+  ustadz: reqStr('Nama Ustadz / Pengajar', 2, 140),
+  day_of_week: z.enum(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Ahad']),
+  time_label: reqStr('Jam / Waktu', 2, 80),
+  location: optStr(140),
+  audience: optStr(80),
+  description: optStr(800),
+  auto_post_ig: boolBit,
+  is_active: boolBit,
+});
+
+export const irmaMemberSchema = z.object({
+  full_name: reqStr('Nama lengkap pengurus IRMA', 2, 150),
+  position: reqStr('Jabatan IRMA', 2, 120),
+  bidang: optStr(100),
+  phone: optStr(40),
+  instagram: optStr(80),
+  photo_url: optImageSrc,
+  sort_order: intOpt(1),
+  status: z.enum(['active', 'inactive']).default('active'),
+});
+
+export const irmaProgramSchema = z.object({
+  title: reqStr('Nama program IRMA', 2, 160),
+  schedule_label: optStr(100),
+  category: optStr(80),
+  description: optStr(1000),
+  status: z.enum(['planned', 'ongoing', 'completed', 'cancelled']).default('ongoing'),
+  sort_order: intOpt(1),
 });
 
 export const publicSettingsSchema = z.object({
@@ -406,18 +448,21 @@ export const publicSettingsSchema = z.object({
   portal_subtitle: optStr(160),
   show_kas_public: boolBit,
   allow_umkm_submit: boolBit,
-  allow_service_submit: boolBit,
   allow_comments: boolBit,
+  prayer_city_id: optStr(20),
   prayer_city: optStr(100),
-  subuh: optStr(10),
-  dzuhur: optStr(10),
-  ashar: optStr(10),
-  maghrib: optStr(10),
-  isya: optStr(10),
-  khatib_jumat: optStr(120),
-  imam_jumat: optStr(120),
+  prayer_offset_min: signedIntOpt(0),
   infaq_bank: optStr(100),
   infaq_rekening: optStr(80),
   infaq_atas_nama: optStr(120),
   qris_url: optImageSrc,
+  ig_handle: optStr(80),
+  ig_auto_sholat: boolBit,
+  ig_auto_kajian: boolBit,
+  ig_auto_program: boolBit,
+  ig_auto_umkm: boolBit,
+  irma_name: optStr(120),
+  irma_tagline: optStr(180),
+  irma_instagram_url: optSafeUrl,
+  irma_whatsapp_url: optSafeUrl,
 });
