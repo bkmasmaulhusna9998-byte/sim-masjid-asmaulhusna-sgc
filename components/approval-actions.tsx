@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useToast } from '@/components/toast-provider';
 
-export default function ApprovalActions({ id, description }: { id: number; description: string }) {
+export default function ApprovalActions({ id, description = 'Transaksi kas' }: { id: number; description?: string }) {
   const router = useRouter();
   const { notify, askConfirm } = useToast();
   const [busy, setBusy] = useState(false);

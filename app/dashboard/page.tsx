@@ -199,7 +199,7 @@ export default async function DashboardHomePage() {
                     <td className="nowrap"><strong>{formatRupiah(Number(tx.amount))}</strong></td>
                     {canApprove && (
                       <td className="nowrap">
-                        <ApprovalActions id={Number(tx.id)} />
+                        <ApprovalActions id={Number(tx.id)} description={String(tx.description)} />
                       </td>
                     )}
                   </tr>
