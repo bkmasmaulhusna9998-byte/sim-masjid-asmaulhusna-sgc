@@ -1,3 +1,4 @@
+import { invalidatePublicCache } from '@/lib/public-data';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { checkSameOrigin, logAudit, requireApiUser } from '@/lib/auth';
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
         args: [d.full_name, d.position, d.bidang, d.phone, d.instagram, d.photo_url, d.sort_order, d.status],
       });
       await logAudit({ userId: user!.id, action: 'CREATE', resource: 'irma_members', recordId: Number(ins.lastInsertRowid), details: { full_name: d.full_name } });
-      return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
+      invalidatePublicCache(); return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
     }
 
     if (kind === 'program') {
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
         args: [d.title, d.schedule_label, d.category, d.description, d.status, d.sort_order],
       });
       await logAudit({ userId: user!.id, action: 'CREATE', resource: 'irma_programs', recordId: Number(ins.lastInsertRowid), details: { title: d.title } });
-      return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
+      invalidatePublicCache(); return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
     }
 
     return NextResponse.json({ error: 'Tipe IRMA tidak valid.' }, { status: 400 });
@@ -84,7 +85,7 @@ export async function PATCH(request: NextRequest) {
         sql: `UPDATE irma_members SET full_name=?, position=?, bidang=?, phone=?, instagram=?, photo_url=?, sort_order=?, status=? WHERE id=?`,
         args: [d.full_name, d.position, d.bidang, d.phone, d.instagram, d.photo_url, d.sort_order, d.status, id],
       });
-      return NextResponse.json({ ok: true });
+      invalidatePublicCache(); return NextResponse.json({ ok: true });
     }
 
     if (kind === 'program') {
@@ -95,7 +96,7 @@ export async function PATCH(request: NextRequest) {
         sql: `UPDATE irma_programs SET title=?, schedule_label=?, category=?, description=?, status=?, sort_order=? WHERE id=?`,
         args: [d.title, d.schedule_label, d.category, d.description, d.status, d.sort_order, id],
       });
-      return NextResponse.json({ ok: true });
+      invalidatePublicCache(); return NextResponse.json({ ok: true });
     }
 
     return NextResponse.json({ error: 'Tipe IRMA tidak valid.' }, { status: 400 });
@@ -119,7 +120,7 @@ export async function DELETE(request: NextRequest) {
     const tbl = kind === 'member' ? 'irma_members' : kind === 'program' ? 'irma_programs' : '';
     if (!tbl) return NextResponse.json({ error: 'Tipe tidak valid.' }, { status: 400 });
     await db.execute({ sql: `DELETE FROM ${tbl} WHERE id=?`, args: [id] });
-    return NextResponse.json({ ok: true });
+    invalidatePublicCache(); return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('Internal IRMA DELETE error:', err);
     return NextResponse.json({ error: 'Gagal menghapus data IRMA.' }, { status: 500 });

@@ -1,3 +1,4 @@
+import { invalidatePublicCache } from '@/lib/public-data';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { checkSameOrigin, logAudit, requireApiUser } from '@/lib/auth';
@@ -40,7 +41,7 @@ export async function PATCH(request: NextRequest) {
       args: [d.name, d.address, d.village, d.district, d.regency, d.province, d.phone, d.email, d.vision, d.mission],
     });
     await logAudit({ userId: user!.id, action: 'PROFILE_UPDATE', resource: 'mosque_profile', recordId: 1, details: { name: d.name } });
-    return NextResponse.json({ ok: true });
+    invalidatePublicCache(); return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('Profile PATCH error:', err);
     return NextResponse.json({ error: 'Gagal menyimpan profil masjid.' }, { status: 500 });

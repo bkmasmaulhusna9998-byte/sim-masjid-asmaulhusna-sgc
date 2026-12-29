@@ -1,3 +1,4 @@
+import { invalidatePublicCache } from '@/lib/public-data';
 import { NextRequest, NextResponse } from 'next/server';
 import { db, type SqlArgs } from '@/lib/db';
 import { checkSameOrigin, logAudit, requireApiUser } from '@/lib/auth';
@@ -128,7 +129,7 @@ export async function POST(
           : { fields: cols },
     });
 
-    return NextResponse.json({ ok: true, id: recordId }, { status: 201 });
+    invalidatePublicCache(); return NextResponse.json({ ok: true, id: recordId }, { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg.toUpperCase().includes('UNIQUE')) {

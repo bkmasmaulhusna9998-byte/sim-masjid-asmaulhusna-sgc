@@ -1,3 +1,4 @@
+import { invalidatePublicCache } from '@/lib/public-data';
 import { NextRequest, NextResponse } from 'next/server';
 import { db, ensureDb } from '@/lib/db';
 import { checkSameOrigin } from '@/lib/auth';

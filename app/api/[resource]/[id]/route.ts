@@ -1,3 +1,4 @@
+import { invalidatePublicCache } from '@/lib/public-data';
 import { NextRequest, NextResponse } from 'next/server';
 import { db, type SqlArgs } from '@/lib/db';
 import { checkSameOrigin, logAudit, requireApiUser } from '@/lib/auth';
@@ -89,7 +90,7 @@ export async function PATCH(
             reason: decision.data.rejection_reason || undefined,
           },
         });
-        return NextResponse.json({ ok: true });
+        invalidatePublicCache(); return NextResponse.json({ ok: true });
       }
 
       if (String(current.status) !== 'pending') {
@@ -132,7 +133,7 @@ export async function PATCH(
         recordId: id,
         details: { changed: cols },
       });
-      return NextResponse.json({ ok: true });
+      invalidatePublicCache(); return NextResponse.json({ ok: true });
     }
 
     const parsed = parseResourceUpdate(mod.key, body as Record<string, unknown>);
@@ -162,7 +163,7 @@ export async function PATCH(
       recordId: id,
       details: { changed: cols },
     });
-    return NextResponse.json({ ok: true });
+    invalidatePublicCache(); return NextResponse.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg.toUpperCase().includes('UNIQUE')) {
@@ -221,7 +222,7 @@ export async function DELETE(
     }
 
     await logAudit({ userId: user!.id, action: 'DELETE', resource: mod.key, recordId: id });
-    return NextResponse.json({ ok: true });
+    invalidatePublicCache(); return NextResponse.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg.toUpperCase().includes('FOREIGN KEY')) {

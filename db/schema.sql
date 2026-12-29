@@ -387,3 +387,10 @@ CREATE INDEX IF NOT EXISTS idx_friday_date ON friday_schedules(friday_date);
 CREATE INDEX IF NOT EXISTS idx_kajian_active ON kajian_rutin(is_active, day_of_week);
 CREATE INDEX IF NOT EXISTS idx_irma_members_order ON irma_members(status, sort_order);
 CREATE INDEX IF NOT EXISTS idx_ig_logs_type_date ON ig_post_logs(post_type, target_date);
+
+CREATE TABLE IF NOT EXISTS app_meta (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  schema_version INTEGER NOT NULL DEFAULT 23,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+

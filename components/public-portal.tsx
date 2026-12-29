@@ -209,11 +209,19 @@ function computeNextPrayer(p?: PrayerTimes): { key: string; name: string; countd
   };
 }
 
-export default function PublicPortal({ loggedUser }: { loggedUser: SessionUser | null }) {
+export default function PublicPortal({
+  loggedUser,
+  initialData = null,
+  initialError = '',
+}: {
+  loggedUser: SessionUser | null;
+  initialData?: PublicPayload | null;
+  initialError?: string;
+}) {
   const { notify } = useToast();
-  const [data, setData] = useState<PublicPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const [data, setData] = useState<PublicPayload | null>(initialData);
+  const [loading, setLoading] = useState(!initialData && !initialError);
+  const [loadError, setLoadError] = useState(initialError);
   const [umkmCat, setUmkmCat] = useState('SEMUA');
   const [selectedAd, setSelectedAd] = useState<PublicAd | null>(null);
 
@@ -252,7 +260,9 @@ export default function PublicPortal({ loggedUser }: { loggedUser: SessionUser |
   }
 
   useEffect(() => {
-    void loadPublic();
+    if (!initialData && !initialError) {
+      void loadPublic();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

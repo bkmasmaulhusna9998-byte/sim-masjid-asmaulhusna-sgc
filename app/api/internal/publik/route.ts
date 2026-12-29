@@ -1,3 +1,4 @@
+import { invalidatePublicCache } from '@/lib/public-data';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { checkSameOrigin, logAudit, requireApiUser } from '@/lib/auth';
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
         recordId: Number(ins.lastInsertRowid),
         details: { ad_id: parsed.data.ad_id },
       });
-      return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
+      invalidatePublicCache(); return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
     }
 
     const parsed = internalAdSchema.safeParse(body);
@@ -109,7 +110,7 @@ export async function POST(request: NextRequest) {
       recordId: id,
       details: { ad_group: d.ad_group, title: d.title, status: d.status },
     });
-    return NextResponse.json({ ok: true, id }, { status: 201 });
+    invalidatePublicCache(); return NextResponse.json({ ok: true, id }, { status: 201 });
   } catch (err) {
     console.error('Internal publik POST error:', err);
     return NextResponse.json({ error: 'Gagal menyimpan data.' }, { status: 500 });
@@ -187,7 +188,7 @@ export async function PATCH(request: NextRequest) {
         recordId: 1,
         details: { show_kas_public: s.show_kas_public, prayer_city: cityName },
       });
-      return NextResponse.json({ ok: true });
+      invalidatePublicCache(); return NextResponse.json({ ok: true });
     }
 
     if (kind === 'ad_status') {
@@ -207,7 +208,7 @@ export async function PATCH(request: NextRequest) {
         recordId: id,
         details: { status },
       });
-      return NextResponse.json({ ok: true });
+      invalidatePublicCache(); return NextResponse.json({ ok: true });
     }
 
     if (kind === 'ad_edit') {
@@ -246,7 +247,7 @@ export async function PATCH(request: NextRequest) {
         ],
       });
       await logAudit({ userId: user!.id, action: 'UPDATE', resource: 'public_ads', recordId: id, details: { title: d.title } });
-      return NextResponse.json({ ok: true });
+      invalidatePublicCache(); return NextResponse.json({ ok: true });
     }
 
     return NextResponse.json({ error: 'Jenis pembaruan tidak dikenali.' }, { status: 400 });
@@ -282,7 +283,7 @@ export async function DELETE(request: NextRequest) {
 
     await db.execute({ sql: `DELETE FROM ${tbl} WHERE id=?`, args: [id] });
     await logAudit({ userId: user!.id, action: 'DELETE', resource: tbl, recordId: id });
-    return NextResponse.json({ ok: true });
+    invalidatePublicCache(); return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('Internal publik DELETE error:', err);
     return NextResponse.json({ error: 'Gagal menghapus data.' }, { status: 500 });

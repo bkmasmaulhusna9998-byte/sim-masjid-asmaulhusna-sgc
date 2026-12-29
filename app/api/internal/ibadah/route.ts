@@ -1,3 +1,4 @@
+import { invalidatePublicCache } from '@/lib/public-data';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { checkSameOrigin, logAudit, requireApiUser } from '@/lib/auth';
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
         args: [d.friday_date, d.khatib, d.imam, d.muadzin, d.bilal, d.theme, d.notes],
       });
       await logAudit({ userId: user!.id, action: 'CREATE', resource: 'friday_schedules', recordId: Number(ins.lastInsertRowid), details: { friday_date: d.friday_date, khatib: d.khatib } });
-      return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
+      invalidatePublicCache(); return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
     }
 
     if (kind === 'kajian') {
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
         args: [d.title, d.ustadz, d.day_of_week, d.time_label, d.location, d.audience, d.description, d.auto_post_ig, d.is_active],
       });
       await logAudit({ userId: user!.id, action: 'CREATE', resource: 'kajian_rutin', recordId: Number(ins.lastInsertRowid), details: { title: d.title } });
-      return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
+      invalidatePublicCache(); return NextResponse.json({ ok: true, id: Number(ins.lastInsertRowid) }, { status: 201 });
     }
 
     return NextResponse.json({ error: 'Jenis data tidak valid.' }, { status: 400 });
@@ -99,7 +100,7 @@ export async function PATCH(request: NextRequest) {
         sql: `UPDATE friday_schedules SET friday_date=?, khatib=?, imam=?, muadzin=?, bilal=?, theme=?, notes=? WHERE id=?`,
         args: [d.friday_date, d.khatib, d.imam, d.muadzin, d.bilal, d.theme, d.notes, id],
       });
-      return NextResponse.json({ ok: true });
+      invalidatePublicCache(); return NextResponse.json({ ok: true });
     }
 
     if (kind === 'kajian') {
@@ -110,7 +111,7 @@ export async function PATCH(request: NextRequest) {
         sql: `UPDATE kajian_rutin SET title=?, ustadz=?, day_of_week=?, time_label=?, location=?, audience=?, description=?, auto_post_ig=?, is_active=? WHERE id=?`,
         args: [d.title, d.ustadz, d.day_of_week, d.time_label, d.location, d.audience, d.description, d.auto_post_ig, d.is_active, id],
       });
-      return NextResponse.json({ ok: true });
+      invalidatePublicCache(); return NextResponse.json({ ok: true });
     }
 
     return NextResponse.json({ error: 'Jenis pembaruan tidak valid.' }, { status: 400 });
@@ -134,7 +135,7 @@ export async function DELETE(request: NextRequest) {
     const tbl = kind === 'friday' ? 'friday_schedules' : kind === 'kajian' ? 'kajian_rutin' : '';
     if (!tbl) return NextResponse.json({ error: 'Tipe tidak valid.' }, { status: 400 });
     await db.execute({ sql: `DELETE FROM ${tbl} WHERE id=?`, args: [id] });
-    return NextResponse.json({ ok: true });
+    invalidatePublicCache(); return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('Internal ibadah DELETE error:', err);
     return NextResponse.json({ error: 'Gagal menghapus data.' }, { status: 500 });

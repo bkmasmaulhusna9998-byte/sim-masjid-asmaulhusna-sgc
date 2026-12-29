@@ -10,43 +10,49 @@ import ApprovalActions from '@/components/approval-actions';
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardHomePage() {
-  const user = await getSession();
-  const canApprove = user ? canApproveTransactions(user.role) : false;
   const today = getWibDateStr(0);
 
-  const [
-    accountsRes,
-    txTotalsRes,
-    pendingTxRes,
-    pendingUmkmRes,
-    nextFridayRes,
-    lastIgRes,
-    prayerToday,
-  ] = await Promise.all([
-    db.execute('SELECT COALESCE(SUM(opening_balance), 0) AS total FROM financial_accounts WHERE is_active=1'),
-    db.execute(
-      `SELECT
-         COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END), 0) AS total_in,
-         COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END), 0) AS total_out
-       FROM transactions
-       WHERE status='approved'`
+  const [user, batchRes] = await Promise.all([
+    getSession(),
+    db.batch(
+      [
+        { sql: 'SELECT COALESCE(SUM(opening_balance), 0) AS total FROM financial_accounts WHERE is_active=1' },
+        {
+          sql: `SELECT
+                  COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END), 0) AS total_in,
+                  COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END), 0) AS total_out
+                FROM transactions
+                WHERE status='approved'`,
+        },
+        {
+          sql: `SELECT t.id, t.transaction_date, t.type, t.category, t.description, t.amount, u.name AS created_by_name
+                FROM transactions t
+                LEFT JOIN users u ON u.id = t.created_by
+                WHERE t.status='pending'
+                ORDER BY t.id DESC
+                LIMIT 5`,
+        },
+        { sql: `SELECT COUNT(*) AS total FROM public_ads WHERE ad_group='umkm' AND status='pending'` },
+        {
+          sql: 'SELECT * FROM friday_schedules WHERE friday_date >= ? ORDER BY friday_date ASC LIMIT 1',
+          args: [today],
+        },
+        { sql: 'SELECT * FROM ig_post_logs ORDER BY id DESC LIMIT 1' },
+        { sql: 'SELECT prayer_city_id, prayer_city, prayer_lat, prayer_lng, prayer_offset_min, subuh, dzuhur, ashar, maghrib, isya FROM public_settings WHERE id=1' },
+        { sql: 'SELECT * FROM prayer_cache WHERE date_str = ? LIMIT 1', args: [today] },
+      ],
+      'read'
     ),
-    db.execute(
-      `SELECT t.id, t.transaction_date, t.type, t.category, t.description, t.amount, u.name AS created_by_name
-       FROM transactions t
-       LEFT JOIN users u ON u.id = t.created_by
-       WHERE t.status='pending'
-       ORDER BY t.id DESC
-       LIMIT 5`
-    ),
-    db.execute(`SELECT COUNT(*) AS total FROM public_ads WHERE ad_group='umkm' AND status='pending'`),
-    db.execute({
-      sql: 'SELECT * FROM friday_schedules WHERE friday_date >= ? ORDER BY friday_date ASC LIMIT 1',
-      args: [today],
-    }),
-    db.execute('SELECT * FROM ig_post_logs ORDER BY id DESC LIMIT 1'),
-    getOnlinePrayerTimes({ dateStr: today }),
   ]);
+
+  const canApprove = user ? canApproveTransactions(user.role) : false;
+  const [accountsRes, txTotalsRes, pendingTxRes, pendingUmkmRes, nextFridayRes, lastIgRes, prayerCfgRes, prayerCacheRes] = batchRes;
+
+  const prayerToday = await getOnlinePrayerTimes({
+    dateStr: today,
+    prefetchedCfg: (prayerCfgRes.rows[0] ?? null) as Record<string, unknown> | null,
+    prefetchedCacheRow: (prayerCacheRes.rows[0] ?? null) as Record<string, unknown> | null,
+  });
 
   const opening = Number(accountsRes.rows[0]?.total ?? 0);
   const totalIn = Number(txTotalsRes.rows[0]?.total_in ?? 0);

@@ -3,6 +3,7 @@ import { createClient, type InValue } from '@libsql/client';
 type DbClient = ReturnType<typeof createClient>;
 let client: DbClient | undefined;
 let initPromise: Promise<void> | null = null;
+const TARGET_SCHEMA_VERSION = 232;
 
 function getClient(): DbClient {
   const url = process.env.TURSO_DATABASE_URL?.trim();
@@ -54,7 +55,8 @@ const TABLE_STATEMENTS: readonly string[] = [
   "CREATE TABLE IF NOT EXISTS kajian_rutin (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  title TEXT NOT NULL,\n  ustadz TEXT NOT NULL,\n  day_of_week TEXT NOT NULL DEFAULT 'Ahad',\n  time_label TEXT NOT NULL DEFAULT 'Ba''da Subuh',\n  location TEXT DEFAULT 'Ruang Utama Masjid',\n  audience TEXT DEFAULT 'Umum',\n  description TEXT DEFAULT '',\n  auto_post_ig INTEGER NOT NULL DEFAULT 1,\n  is_active INTEGER NOT NULL DEFAULT 1,\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
   "CREATE TABLE IF NOT EXISTS irma_members (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  full_name TEXT NOT NULL,\n  position TEXT NOT NULL,\n  bidang TEXT DEFAULT '',\n  phone TEXT DEFAULT '',\n  instagram TEXT DEFAULT '',\n  photo_url TEXT DEFAULT '',\n  sort_order INTEGER NOT NULL DEFAULT 1,\n  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
   "CREATE TABLE IF NOT EXISTS irma_programs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  title TEXT NOT NULL,\n  schedule_label TEXT DEFAULT '',\n  category TEXT DEFAULT 'Kegiatan Pemuda',\n  description TEXT DEFAULT '',\n  status TEXT NOT NULL DEFAULT 'ongoing' CHECK(status IN ('planned','ongoing','completed','cancelled')),\n  sort_order INTEGER NOT NULL DEFAULT 1,\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
-  "CREATE TABLE IF NOT EXISTS ig_post_logs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  post_type TEXT NOT NULL CHECK(post_type IN ('sholat','kajian','program','umkm')),\n  ref_id INTEGER,\n  target_date TEXT DEFAULT '',\n  design_day INTEGER DEFAULT 1,\n  image_url TEXT DEFAULT '',\n  caption TEXT DEFAULT '',\n  status TEXT NOT NULL DEFAULT 'manual' CHECK(status IN ('published','failed','skipped','manual')),\n  ig_media_id TEXT DEFAULT '',\n  error_message TEXT DEFAULT '',\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)"
+  "CREATE TABLE IF NOT EXISTS ig_post_logs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  post_type TEXT NOT NULL CHECK(post_type IN ('sholat','kajian','program','umkm')),\n  ref_id INTEGER,\n  target_date TEXT DEFAULT '',\n  design_day INTEGER DEFAULT 1,\n  image_url TEXT DEFAULT '',\n  caption TEXT DEFAULT '',\n  status TEXT NOT NULL DEFAULT 'manual' CHECK(status IN ('published','failed','skipped','manual')),\n  ig_media_id TEXT DEFAULT '',\n  error_message TEXT DEFAULT '',\n  created_at TEXT DEFAULT CURRENT_TIMESTAMP\n)",
+  "CREATE TABLE IF NOT EXISTS app_meta (\n  id INTEGER PRIMARY KEY CHECK(id=1),\n  schema_version INTEGER NOT NULL DEFAULT 23,\n  updated_at TEXT DEFAULT CURRENT_TIMESTAMP\n)"
 ];
 
 const UPGRADE_ALTERS: readonly string[] = [
@@ -233,95 +235,126 @@ const DEFAULT_BKM_MEMBERS: readonly [string, string, string, number][] = [
   ['Ustadz Abdul Rojak', 'Koordinator Imarah & PHBI', 'Ibadah & Kajian', 4],
 ];
 
+/**
+ * FAST-PATH ensureDb():
+ * - Jika schema_version >= 232 sudah terpasang di Turso, selesai dalam 1 query (~40ms) tanpa mengulang 79 migrasi!
+ * - Jika baru pertama kali / upgrade versi, jalankan batch Turso lalu simpan tanda versi.
+ */
 export async function ensureDb(): Promise<void> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
     const conn = getClient();
-    for (const sql of TABLE_STATEMENTS) {
-      await conn.execute(sql);
-    }
-    for (const alterSql of UPGRADE_ALTERS) {
-      try {
-        await conn.execute(alterSql);
-      } catch {
-        // Kolom sudah ada — abaikan
+
+    // Fast-path check (1 single query!)
+    try {
+      const meta = await conn.execute('SELECT schema_version FROM app_meta WHERE id=1 LIMIT 1');
+      if (Number(meta.rows[0]?.schema_version ?? 0) >= TARGET_SCHEMA_VERSION) {
+        return;
       }
-    }
-    for (const sql of INDEX_AND_SEED_STATEMENTS) {
-      await conn.execute(sql);
+    } catch {
+      // Tabel app_meta belum ada — lanjut migrasi penuh 1x saja
     }
 
-    const [adCount, kajianCount, irmaProgCount, irmaMemCount, bkmMemCount, friCount] = await Promise.all([
-      conn.execute('SELECT COUNT(*) AS total FROM public_ads'),
-      conn.execute('SELECT COUNT(*) AS total FROM kajian_rutin'),
-      conn.execute('SELECT COUNT(*) AS total FROM irma_programs'),
-      conn.execute('SELECT COUNT(*) AS total FROM irma_members'),
-      conn.execute('SELECT COUNT(*) AS total FROM committee_members'),
-      conn.execute('SELECT COUNT(*) AS total FROM friday_schedules'),
-    ]);
+    // Batch 1: buat semua tabel sekaligus dalam 1 round-trip
+    await conn.batch(
+      TABLE_STATEMENTS.filter((s) => !s.toUpperCase().startsWith('PRAGMA')).map((sql) => ({ sql })),
+      'write'
+    );
 
-    if (Number(adCount.rows[0]?.total ?? 0) === 0) {
+    // Upgrade kolom aman secara paralel (tiap ALTER independen)
+    await Promise.all(
+      UPGRADE_ALTERS.map((sql) =>
+        conn.execute(sql).catch(() => {
+          // Kolom sudah ada — abaikan
+        })
+      )
+    );
+
+    // Batch 2: buat semua index & seed default sekaligus dalam 1 round-trip
+    await conn.batch(
+      INDEX_AND_SEED_STATEMENTS.map((sql) => ({ sql })),
+      'write'
+    );
+
+    // Cek kebutuhan seed awal dalam 1 batch baca
+    const counts = await conn.batch(
+      [
+        { sql: 'SELECT COUNT(*) AS total FROM public_ads' },
+        { sql: 'SELECT COUNT(*) AS total FROM kajian_rutin' },
+        { sql: 'SELECT COUNT(*) AS total FROM irma_programs' },
+        { sql: 'SELECT COUNT(*) AS total FROM irma_members' },
+        { sql: 'SELECT COUNT(*) AS total FROM committee_members' },
+        { sql: 'SELECT COUNT(*) AS total FROM friday_schedules' },
+      ],
+      'read'
+    );
+
+    const seedBatch: { sql: string; args: InValue[] }[] = [];
+
+    if (Number(counts[0]?.rows[0]?.total ?? 0) === 0) {
       for (const item of DEFAULT_ADS) {
-        await conn.execute({
+        seedBatch.push({
           sql: `INSERT INTO public_ads(ad_group, category, title, subtitle, description, price_label, contact_name, contact_wa, badge_label, status, sort_order, is_jumat_berkah, jb_target_porsi, jb_terkumpul_porsi, auto_post_ig)
                 VALUES(?,?,?,?,?,?,?,?,?,'approved',?,?,?,?,1)`,
           args: [...item],
         });
       }
     }
-
-    if (Number(kajianCount.rows[0]?.total ?? 0) === 0) {
+    if (Number(counts[1]?.rows[0]?.total ?? 0) === 0) {
       for (const k of DEFAULT_KAJIAN) {
-        await conn.execute({
+        seedBatch.push({
           sql: `INSERT INTO kajian_rutin(title, ustadz, day_of_week, time_label, location, audience, description, auto_post_ig, is_active)
                 VALUES(?,?,?,?,?,?,?,1,1)`,
           args: [...k],
         });
       }
     }
-
-    if (Number(irmaProgCount.rows[0]?.total ?? 0) === 0) {
+    if (Number(counts[2]?.rows[0]?.total ?? 0) === 0) {
       for (const p of DEFAULT_IRMA_PROGRAMS) {
-        await conn.execute({
+        seedBatch.push({
           sql: `INSERT INTO irma_programs(title, schedule_label, category, description, status, sort_order)
                 VALUES(?,?,?,?,'ongoing',?)`,
           args: [...p],
         });
       }
     }
-
-    if (Number(irmaMemCount.rows[0]?.total ?? 0) === 0) {
+    if (Number(counts[3]?.rows[0]?.total ?? 0) === 0) {
       for (const m of DEFAULT_IRMA_MEMBERS) {
-        await conn.execute({
+        seedBatch.push({
           sql: `INSERT INTO irma_members(full_name, position, bidang, sort_order, status)
                 VALUES(?,?,?,?,'active')`,
           args: [...m],
         });
       }
     }
-
-    if (Number(bkmMemCount.rows[0]?.total ?? 0) === 0) {
+    if (Number(counts[4]?.rows[0]?.total ?? 0) === 0) {
       for (const m of DEFAULT_BKM_MEMBERS) {
-        await conn.execute({
+        seedBatch.push({
           sql: `INSERT INTO committee_members(full_name, position, bidang, sort_order, status, is_public)
                 VALUES(?,?,?,?,'active',1)`,
           args: [...m],
         });
       }
     }
-
-    if (Number(friCount.rows[0]?.total ?? 0) === 0) {
+    if (Number(counts[5]?.rows[0]?.total ?? 0) === 0) {
       const now = new Date();
       const day = now.getDay();
       const add = (5 - day + 7) % 7;
       const nextFri = new Date(now.getTime() + add * 86400000);
       const ymd = nextFri.toISOString().slice(0, 10);
-      await conn.execute({
+      seedBatch.push({
         sql: `INSERT INTO friday_schedules(friday_date, khatib, imam, muadzin, bilal, theme)
               VALUES(?,?,?,?,?,?)`,
         args: [ymd, 'Ustadz H. Ahmad Fauzi, Lc.', 'Ustadz Abdul Rojak', 'Bpk. Ridwan', 'Bpk. Mulyana', 'Menjaga Ukhuwah & Keberkahan Rezeki'],
       });
     }
+
+    seedBatch.push({
+      sql: 'INSERT OR REPLACE INTO app_meta(id, schema_version, updated_at) VALUES(1, ?, CURRENT_TIMESTAMP)',
+      args: [TARGET_SCHEMA_VERSION],
+    });
+
+    await conn.batch(seedBatch, 'write');
   })().catch((err) => {
     initPromise = null;
     throw err;

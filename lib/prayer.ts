@@ -43,6 +43,14 @@ export type PrayerTimesData = {
   source: 'kemenag' | 'aladhan' | 'cache' | 'fallback';
 };
 
+// In-memory cache (15 menit) agar warm serverless container 0ms tanpa query ulang
+const memCache = new Map<string, { exp: number; data: PrayerTimesData }>();
+const MEM_TTL_MS = 15 * 60 * 1000;
+
+export function clearPrayerMemoryCache() {
+  memCache.clear();
+}
+
 export function getWibDateStr(offsetDays = 0): string {
   const now = new Date(Date.now() + offsetDays * 86400000);
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -94,7 +102,7 @@ async function fetchFromMyQuran(cityId: string, dateStr: string): Promise<Omit<P
   const [y, m, d] = dateStr.split('-');
   if (!y || !m || !d) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 2200);
   try {
     const res = await fetch(`https://api.myquran.com/v2/sholat/jadwal/${encodeURIComponent(cityId)}/${y}/${m}/${d}`, {
       signal: controller.signal,
@@ -103,10 +111,7 @@ async function fetchFromMyQuran(cityId: string, dateStr: string): Promise<Omit<P
     if (!res.ok) return null;
     const json = (await res.json()) as {
       status?: boolean;
-      data?: {
-        lokasi?: string;
-        jadwal?: Record<string, string>;
-      };
+      data?: { lokasi?: string; jadwal?: Record<string, string> };
     };
     const j = json?.data?.jadwal;
     if (!json?.status || !j) return null;
@@ -140,7 +145,7 @@ async function fetchFromAladhan(
   const [y, m, d] = dateStr.split('-');
   if (!y || !m || !d) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 2200);
   try {
     const url = `https://api.aladhan.com/v1/timings/${d}-${m}-${y}?latitude=${lat}&longitude=${lng}&method=20`;
     const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
@@ -171,60 +176,73 @@ async function fetchFromAladhan(
 export async function getOnlinePrayerTimes(opts?: {
   dateStr?: string;
   forceRefresh?: boolean;
+  prefetchedCfg?: Record<string, unknown> | null;
+  prefetchedCacheRow?: Record<string, unknown> | null;
 }): Promise<PrayerTimesData> {
   const dateStr = opts?.dateStr && /^\d{4}-\d{2}-\d{2}$/.test(opts.dateStr) ? opts.dateStr : getWibDateStr(0);
 
-  const cfgRes = await db.execute(
-    'SELECT prayer_city_id, prayer_city, prayer_lat, prayer_lng, prayer_offset_min, subuh, dzuhur, ashar, maghrib, isya FROM public_settings WHERE id=1'
-  );
-  const cfg = cfgRes.rows[0];
+  let cfg = opts?.prefetchedCfg ?? null;
+  if (!cfg) {
+    const cfgRes = await db.execute(
+      'SELECT prayer_city_id, prayer_city, prayer_lat, prayer_lng, prayer_offset_min, subuh, dzuhur, ashar, maghrib, isya FROM public_settings WHERE id=1'
+    );
+    cfg = (cfgRes.rows[0] ?? null) as Record<string, unknown> | null;
+  }
+
   const cityId = String(cfg?.prayer_city_id || '1217');
   const cityOpt = PRAYER_CITIES.find((c) => c.id === cityId);
   const cityName = String(cfg?.prayer_city || cityOpt?.name || 'Kab. Subang');
   const lat = Number(cfg?.prayer_lat ?? cityOpt?.lat ?? -6.5715);
   const lng = Number(cfg?.prayer_lng ?? cityOpt?.lng ?? 107.7587);
   const offsetMin = Number(cfg?.prayer_offset_min ?? 0);
+  const memKey = `${dateStr}:${cityId}:${offsetMin}`;
 
   if (!opts?.forceRefresh) {
-    try {
-      const cached = await db.execute({
-        sql: 'SELECT * FROM prayer_cache WHERE date_str = ? AND city_id = ? LIMIT 1',
-        args: [dateStr, cityId],
-      });
-      const row = cached.rows[0];
-      if (row) {
-        return {
-          date_str: dateStr,
-          city_id: cityId,
-          city_name: String(row.city_name || cityName),
-          imsak: applyOffset(String(row.imsak || '04:12'), offsetMin),
-          subuh: applyOffset(String(row.subuh || '04:22'), offsetMin),
-          terbit: applyOffset(String(row.terbit || '05:40'), offsetMin),
-          dhuha: applyOffset(String(row.dhuha || '06:08'), offsetMin),
-          dzuhur: applyOffset(String(row.dzuhur || '11:55'), offsetMin),
-          ashar: applyOffset(String(row.ashar || '15:18'), offsetMin),
-          maghrib: applyOffset(String(row.maghrib || '18:04'), offsetMin),
-          isya: applyOffset(String(row.isya || '19:19'), offsetMin),
-          source: 'cache',
-        };
-      }
-    } catch {
-      // Ignore cache miss
+    const hit = memCache.get(memKey);
+    if (hit && hit.exp > Date.now()) {
+      return hit.data;
+    }
+
+    const row = opts?.prefetchedCacheRow && String(opts.prefetchedCacheRow.city_id) === cityId
+      ? opts.prefetchedCacheRow
+      : await db
+          .execute({
+            sql: 'SELECT * FROM prayer_cache WHERE date_str = ? AND city_id = ? LIMIT 1',
+            args: [dateStr, cityId],
+          })
+          .then((r) => (r.rows[0] ?? null) as Record<string, unknown> | null)
+          .catch(() => null);
+
+    if (row) {
+      const result: PrayerTimesData = {
+        date_str: dateStr,
+        city_id: cityId,
+        city_name: String(row.city_name || cityName),
+        imsak: applyOffset(String(row.imsak || '04:12'), offsetMin),
+        subuh: applyOffset(String(row.subuh || '04:22'), offsetMin),
+        terbit: applyOffset(String(row.terbit || '05:40'), offsetMin),
+        dhuha: applyOffset(String(row.dhuha || '06:08'), offsetMin),
+        dzuhur: applyOffset(String(row.dzuhur || '11:55'), offsetMin),
+        ashar: applyOffset(String(row.ashar || '15:18'), offsetMin),
+        maghrib: applyOffset(String(row.maghrib || '18:04'), offsetMin),
+        isya: applyOffset(String(row.isya || '19:19'), offsetMin),
+        source: 'cache',
+      };
+      memCache.set(memKey, { exp: Date.now() + MEM_TTL_MS, data: result });
+      return result;
     }
   }
 
-  let fetched: Omit<PrayerTimesData, 'source'> | null = null;
+  let fetched = await fetchFromMyQuran(cityId, dateStr);
   let source: PrayerTimesData['source'] = 'kemenag';
-
-  fetched = await fetchFromMyQuran(cityId, dateStr);
   if (!fetched) {
     fetched = await fetchFromAladhan(lat, lng, cityId, cityName, dateStr);
     source = fetched ? 'aladhan' : 'fallback';
   }
 
   if (fetched) {
-    try {
-      await db.execute({
+    await db
+      .execute({
         sql: `INSERT OR REPLACE INTO prayer_cache(date_str, city_id, city_name, imsak, subuh, terbit, dhuha, dzuhur, ashar, maghrib, isya, source, updated_at)
               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`,
         args: [
@@ -241,11 +259,10 @@ export async function getOnlinePrayerTimes(opts?: {
           fetched.isya,
           source,
         ],
-      });
-    } catch {
-      // Non-blocking cache write
-    }
-    return {
+      })
+      .catch(() => {});
+
+    const result: PrayerTimesData = {
       ...fetched,
       imsak: applyOffset(fetched.imsak, offsetMin),
       subuh: applyOffset(fetched.subuh, offsetMin),
@@ -257,6 +274,8 @@ export async function getOnlinePrayerTimes(opts?: {
       isya: applyOffset(fetched.isya, offsetMin),
       source,
     };
+    memCache.set(memKey, { exp: Date.now() + MEM_TTL_MS, data: result });
+    return result;
   }
 
   return {
